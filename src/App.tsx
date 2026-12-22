@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import {
   Activity,
   Copy,
+  Cpu,
   Download,
   HardDrive,
   LayoutDashboard,
@@ -13,21 +14,28 @@ import {
   ShieldCheck,
   Sparkles,
   Square,
+  Thermometer,
   Trash2,
 } from "lucide-react";
 import { api } from "./api";
 import type {
+  ActionLogEntry,
   AppInfo,
   AppSettings,
+  BatteryCareReport,
   BatteryReport,
   CacheAuditItem,
   CacheAuditReport,
   CleanPreview,
+  DiskRepairOverview,
   DriveAnalysis,
   DriveInfo,
+  DriverCenterReport,
   HardwareReport,
   HealthScoreSummary,
+  MemoryReport,
   ScanProgress,
+  SensorReport,
   SnapshotMeta,
   TabId,
   UpdateImpactReport,
@@ -37,6 +45,8 @@ import { SummaryTab } from "./components/SummaryTab";
 import { StorageTab } from "./components/StorageTab";
 import { CacheTab } from "./components/CacheTab";
 import { HealthTab } from "./components/HealthTab";
+import { DriversTab } from "./components/DriversTab";
+import { SystemTab } from "./components/SystemTab";
 import { UpdateTab } from "./components/UpdateTab";
 import { ConfirmCleanModal } from "./components/ConfirmCleanModal";
 import { SettingsModal } from "./components/SettingsModal";
@@ -68,8 +78,18 @@ export default function App() {
   const [cacheLoading, setCacheLoading] = useState(false);
 
   const [battery, setBattery] = useState<BatteryReport | null>(null);
+  const [batteryCare, setBatteryCare] = useState<BatteryCareReport | null>(null);
   const [hardware, setHardware] = useState<HardwareReport | null>(null);
+  const [diskRepair, setDiskRepair] = useState<DiskRepairOverview | null>(null);
   const [healthLoading, setHealthLoading] = useState(false);
+
+  const [drivers, setDrivers] = useState<DriverCenterReport | null>(null);
+  const [driversLoading, setDriversLoading] = useState(false);
+
+  const [sensors, setSensors] = useState<SensorReport | null>(null);
+  const [memory, setMemory] = useState<MemoryReport | null>(null);
+  const [actionLog, setActionLog] = useState<ActionLogEntry[]>([]);
+  const [systemLoading, setSystemLoading] = useState(false);
 
   const [updates, setUpdates] = useState<UpdateImpactReport | null>(null);
   const [updateLoading, setUpdateLoading] = useState(false);
@@ -215,14 +235,53 @@ export default function App() {
   const handleCheckHealth = async () => {
     setHealthLoading(true);
     try {
-      const [b, h] = await Promise.all([api.getBatteryReport(), api.probeHardware()]);
-      setBattery(b);
+      const [bc, h, dr, log] = await Promise.all([
+        api.getBatteryCare(),
+        api.probeHardware(),
+        api.getDiskRepairOverview(),
+        api.getActionLog(),
+      ]);
+      setBatteryCare(bc);
+      setBattery(bc.report);
       setHardware(h);
+      setDiskRepair(dr);
+      setActionLog(log);
       await refreshScore();
     } catch (e) {
       notify(String(e));
     } finally {
       setHealthLoading(false);
+    }
+  };
+
+  const handleScanDrivers = async () => {
+    setDriversLoading(true);
+    try {
+      const [rep, log] = await Promise.all([api.scanDriverCenter(), api.getActionLog()]);
+      setDrivers(rep);
+      setActionLog(log);
+    } catch (e) {
+      notify(String(e));
+    } finally {
+      setDriversLoading(false);
+    }
+  };
+
+  const handleRefreshSystem = async () => {
+    setSystemLoading(true);
+    try {
+      const [sn, mem, log] = await Promise.all([
+        api.readSensors(),
+        api.getMemoryReport(),
+        api.getActionLog(),
+      ]);
+      setSensors(sn);
+      setMemory(mem);
+      setActionLog(log);
+    } catch (e) {
+      notify(String(e));
+    } finally {
+      setSystemLoading(false);
     }
   };
 
@@ -240,8 +299,14 @@ export default function App() {
   };
 
   const handleRunAllChecks = async () => {
-    notify(lang === "id" ? "Memeriksa cache, baterai, hardware, dan update..." : "Checking cache, battery, hardware, and updates...");
-    await Promise.allSettled([handleAuditCache(), handleCheckHealth(), handleCheckUpdates(false)]);
+    notify(lang === "id" ? "Memeriksa semua modul v2.0..." : "Running full v2.0 health check...");
+    await Promise.allSettled([
+      handleAuditCache(),
+      handleCheckHealth(),
+      handleScanDrivers(),
+      handleRefreshSystem(),
+      handleCheckUpdates(false),
+    ]);
     notify(lang === "id" ? "Pemeriksaan kesehatan lengkap selesai." : "Full health check completed.");
   };
 
@@ -307,6 +372,8 @@ export default function App() {
     { id: "storage", label: T[lang].tabs.storage, icon: HardDrive },
     { id: "cache", label: T[lang].tabs.cache, icon: Trash2 },
     { id: "health", label: T[lang].tabs.health, icon: Activity },
+    { id: "drivers", label: T[lang].tabs.drivers, icon: Cpu },
+    { id: "system", label: T[lang].tabs.system, icon: Thermometer },
     { id: "update", label: T[lang].tabs.update, icon: RefreshCw },
   ];
 
@@ -320,7 +387,7 @@ export default function App() {
           </div>
           <div>
             <div className="text-sm font-bold tracking-tight">DiskSentry</div>
-            <div className="text-[11px] text-slate-500 dark:text-slate-400">v{appInfo?.version ?? "1.0.0"}</div>
+            <div className="text-[11px] text-slate-500 dark:text-slate-400">v{appInfo?.version ?? "2.0.0"}</div>
           </div>
         </div>
 
@@ -502,9 +569,68 @@ export default function App() {
             <HealthTab
               lang={lang}
               battery={battery}
+              batteryCare={batteryCare}
               hardware={hardware}
+              diskRepair={diskRepair}
               loading={healthLoading}
+              isAdmin={Boolean(appInfo?.is_admin)}
               onRefresh={handleCheckHealth}
+              onCalibrationChange={(next) =>
+                setBatteryCare((prev) => (prev ? { ...prev, calibration: next } : prev))
+              }
+              onRefreshRepair={async () => {
+                try {
+                  const [dr, log] = await Promise.all([
+                    api.getDiskRepairOverview(),
+                    api.getActionLog(),
+                  ]);
+                  setDiskRepair(dr);
+                  setActionLog(log);
+                } catch {
+                  // ignore
+                }
+              }}
+              onNotify={notify}
+            />
+          )}
+
+          {tab === "drivers" && (
+            <DriversTab
+              lang={lang}
+              report={drivers}
+              loading={driversLoading}
+              isAdmin={Boolean(appInfo?.is_admin)}
+              onScan={handleScanDrivers}
+              onToggleComplete={async (instanceId, completed) => {
+                try {
+                  await api.toggleDriverCompleted(instanceId, completed);
+                  setDrivers((prev) =>
+                    prev
+                      ? {
+                          ...prev,
+                          devices: prev.devices.map((d) =>
+                            d.instance_id === instanceId ? { ...d, is_completed: completed } : d
+                          ),
+                        }
+                      : prev
+                  );
+                } catch (e) {
+                  notify(String(e));
+                }
+              }}
+              onNotify={notify}
+            />
+          )}
+
+          {tab === "system" && (
+            <SystemTab
+              lang={lang}
+              sensors={sensors}
+              memory={memory}
+              actionLog={actionLog}
+              loading={systemLoading}
+              onRefresh={handleRefreshSystem}
+              onNotify={notify}
             />
           )}
 

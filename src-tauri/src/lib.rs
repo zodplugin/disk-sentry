@@ -1,23 +1,31 @@
 // src-tauri/src/lib.rs
+pub mod action_log;
 pub mod analyzer;
 pub mod battery;
+pub mod battery_care;
 pub mod cache_rules;
+pub mod disk_repair;
+pub mod driver_center;
 pub mod exporter;
 pub mod hardware;
 pub mod index_store;
+pub mod memory_diag;
 pub mod models;
 pub mod scanner;
 pub mod search;
+pub mod sensors;
 pub mod settings;
 pub mod updates;
 pub mod win_utils;
 
 use crate::index_store::IndexStore;
 use crate::models::{
-    AppInfo, AppSettings, BatteryReport, CacheAuditReport, CleanPreview, CleanResult,
-    DriveAnalysis, DriveInfo, DuplicateGroup, FileEntry, FileSizeItem, HardwareReport,
-    HealthScoreSummary, ScanProgress, SearchQuery, SearchResponse, SnapshotDiffResult,
-    SnapshotMeta, TreemapNode, UpdateImpactReport,
+    ActionLogEntry, AppInfo, AppSettings, BatteryCareReport, BatteryReport, CacheAuditReport,
+    CalibrationState, ChkdskRunResult, CleanPreview, CleanResult, DiskRepairOverview,
+    DriveAnalysis, DriveInfo, DriverCenterReport, DriverProgressStore, DuplicateGroup, FileEntry,
+    FileSizeItem, HardwareReport, HealthScoreSummary, MemoryReport, ScanProgress, SearchQuery,
+    SearchResponse, SensorReport, SnapshotDiffResult, SnapshotMeta, TreemapNode,
+    UpdateImpactReport,
 };
 use crate::scanner::ScanController;
 use crate::search::SearchIndex;
@@ -339,6 +347,168 @@ async fn run_dism_cleanup_cmd() -> Result<String, String> {
 
 // --- F8 Reports & Score ---
 
+// --- v2.0 F9: Battery Care & Calibration Wizard ---
+
+#[tauri::command]
+async fn get_battery_care_cmd(state: State<'_, Arc<AppState>>) -> Result<BatteryCareReport, String> {
+    let app = state.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let st = app.settings.lock().unwrap().clone();
+        let rep = battery_care::build_battery_care_report(&st);
+        *app.last_battery.lock().unwrap() = Some(rep.report.clone());
+        rep
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn update_calibration_cmd(
+    action: String,
+    charge_limit_ack: Option<bool>,
+    state: State<'_, Arc<AppState>>,
+) -> Result<CalibrationState, String> {
+    let app = state.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let st = app.settings.lock().unwrap().clone();
+        battery_care::update_calibration_wizard(&st, &action, charge_limit_ack)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+// --- v2.0 F10: Guided Disk Repair (chkdsk) ---
+
+#[tauri::command]
+async fn get_disk_repair_overview_cmd(state: State<'_, Arc<AppState>>) -> Result<DiskRepairOverview, String> {
+    let app = state.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let st = app.settings.lock().unwrap().clone();
+        disk_repair::get_disk_repair_overview(&st)
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn run_chkdsk_cmd(
+    drive: String,
+    mode: String,
+    backup_confirmed: bool,
+    state: State<'_, Arc<AppState>>,
+) -> Result<ChkdskRunResult, String> {
+    let app = state.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let st = app.settings.lock().unwrap().clone();
+        disk_repair::run_chkdsk_mode(&st, &drive, &mode, backup_confirmed)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+// --- v2.0 F11: Official-Source Driver Assistant ---
+
+#[tauri::command]
+async fn scan_driver_center_cmd(state: State<'_, Arc<AppState>>) -> Result<DriverCenterReport, String> {
+    let app = state.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let st = app.settings.lock().unwrap().clone();
+        driver_center::scan_driver_center(&st)
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn toggle_driver_completed_cmd(
+    instance_id: String,
+    completed: bool,
+    state: State<'_, Arc<AppState>>,
+) -> Result<DriverProgressStore, String> {
+    let st = state.settings.lock().unwrap().clone();
+    driver_center::toggle_driver_completed(&st, &instance_id, completed)
+}
+
+#[tauri::command]
+async fn enable_device_cmd(instance_id: String, state: State<'_, Arc<AppState>>) -> Result<String, String> {
+    let app = state.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let st = app.settings.lock().unwrap().clone();
+        driver_center::enable_device_pnputil(&st, &instance_id)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn backup_drivers_cmd(dest_dir: String, state: State<'_, Arc<AppState>>) -> Result<String, String> {
+    let app = state.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let st = app.settings.lock().unwrap().clone();
+        driver_center::backup_drivers_pnputil(&st, &dest_dir)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn create_restore_point_cmd(state: State<'_, Arc<AppState>>) -> Result<String, String> {
+    let app = state.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let st = app.settings.lock().unwrap().clone();
+        driver_center::create_system_restore_point(&st)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+// --- v2.0 F12: Sensors ---
+
+#[tauri::command]
+async fn read_sensors_cmd(state: State<'_, Arc<AppState>>) -> Result<SensorReport, String> {
+    let app = state.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let st = app.settings.lock().unwrap().clone();
+        sensors::read_sensors(&st)
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
+// --- v2.0 F13: Memory Diagnostics & Inventory Export ---
+
+#[tauri::command]
+async fn get_memory_report_cmd() -> Result<MemoryReport, String> {
+    tauri::async_runtime::spawn_blocking(memory_diag::get_memory_report)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn launch_memory_diagnostic_cmd(state: State<'_, Arc<AppState>>) -> Result<(), String> {
+    let st = state.settings.lock().unwrap().clone();
+    memory_diag::launch_memory_diagnostic(&st)
+}
+
+#[tauri::command]
+async fn export_full_inventory_cmd(path: String, state: State<'_, Arc<AppState>>) -> Result<(), String> {
+    let app = state.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let st = app.settings.lock().unwrap().clone();
+        let inv = memory_diag::build_full_inventory(&st);
+        let json = serde_json::to_string_pretty(&inv).map_err(|e| e.to_string())?;
+        std::fs::write(&path, json).map_err(|e| format!("Failed to save inventory JSON: {e}"))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+fn get_action_log_cmd(state: State<'_, Arc<AppState>>) -> Vec<ActionLogEntry> {
+    let st = state.settings.lock().unwrap().clone();
+    action_log::load_action_log(&st)
+}
+
 #[tauri::command]
 fn get_health_score(state: State<'_, Arc<AppState>>) -> HealthScoreSummary {
     let drives = win_utils::list_drives();
@@ -539,6 +709,20 @@ pub fn run() {
             get_text_summary,
             export_report_html,
             export_report_csv,
+            get_battery_care_cmd,
+            update_calibration_cmd,
+            get_disk_repair_overview_cmd,
+            run_chkdsk_cmd,
+            scan_driver_center_cmd,
+            toggle_driver_completed_cmd,
+            enable_device_cmd,
+            backup_drivers_cmd,
+            create_restore_point_cmd,
+            read_sensors_cmd,
+            get_memory_report_cmd,
+            launch_memory_diagnostic_cmd,
+            export_full_inventory_cmd,
+            get_action_log_cmd,
         ])
         .on_window_event(move |_window, event| {
             if let tauri::WindowEvent::Destroyed = event {

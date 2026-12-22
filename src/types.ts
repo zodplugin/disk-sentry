@@ -1,6 +1,6 @@
 export type Language = "id" | "en";
 export type ThemeMode = "system" | "dark" | "light";
-export type TabId = "summary" | "storage" | "cache" | "health" | "update";
+export type TabId = "summary" | "storage" | "cache" | "health" | "drivers" | "system" | "update";
 
 export interface AppSettings {
   language: Language;
@@ -348,4 +348,200 @@ export interface HealthScoreSummary {
   battery_score: number | null;
   hardware_score: number;
   update_score: number;
+}
+
+// --- DiskSentry v2.0 Types (F9–F13 + Action Log) ---
+
+export interface ActionLogEntry {
+  timestamp_utc: number;
+  timestamp_local: string;
+  category: string;
+  command: string;
+  result: string;
+  details: string;
+}
+
+export interface BatteryFinding {
+  severity: "info" | "warning" | "critical";
+  code: string;
+  title_en: string;
+  title_id: string;
+  detail_en: string;
+  detail_id: string;
+  action_en: string;
+  action_id: string;
+}
+
+export interface CalibrationState {
+  active: boolean;
+  step: number;
+  started_utc: number | null;
+  step_started_utc: number | null;
+  baseline_health_pct: number | null;
+  baseline_full_mwh: number | null;
+  final_health_pct: number | null;
+  final_full_mwh: number | null;
+  completed_utc: number | null;
+  charge_limit_acknowledged: boolean;
+  notes: string[];
+}
+
+export interface BatteryCareReport {
+  report: BatteryReport;
+  care_tier: "healthy" | "aging" | "worn" | "critical" | "none";
+  oem_vendor: string;
+  charge_limit_app: string | null;
+  charge_limit_guide_en: string | null;
+  charge_limit_guide_id: string | null;
+  charge_limit_suspected: boolean;
+  findings: BatteryFinding[];
+  calibration: CalibrationState;
+  honest_note_en: string;
+  honest_note_id: string;
+}
+
+export interface DiskGateStatus {
+  drive: string;
+  filesystem: string;
+  media_type: string;
+  model: string;
+  smart_tier: "good" | "caution" | "bad" | "unknown";
+  health_status: string;
+  is_dirty: boolean | null;
+  allow_scan: boolean;
+  allow_spotfix: boolean;
+  allow_offline_fix: boolean;
+  allow_full_sector_r: boolean;
+  gate_reason_en: string;
+  gate_reason_id: string;
+  estimated_duration_scan: string;
+  estimated_duration_fix: string;
+  estimated_duration_r: string;
+}
+
+export interface ChkdskRunResult {
+  id: string;
+  timestamp_utc: number;
+  timestamp_local: string;
+  drive: string;
+  mode: string;
+  command: string;
+  exit_code: number;
+  scheduled_for_reboot: boolean;
+  summary_en: string;
+  summary_id: string;
+  next_step_en: string;
+  next_step_id: string;
+  raw_output: string;
+}
+
+export interface ChkdskEventEntry {
+  source: string;
+  timestamp_utc: string;
+  event_id: number;
+  summary: string;
+}
+
+export interface DiskRepairOverview {
+  scanned_utc: number;
+  gates: DiskGateStatus[];
+  history: ChkdskRunResult[];
+  recent_logs: ChkdskEventEntry[];
+  is_admin: boolean;
+}
+
+export interface DeviceDriverItem {
+  instance_id: string;
+  friendly_name: string;
+  class_name: string;
+  category: string;
+  install_order: number;
+  manufacturer: string;
+  hardware_ids: string[];
+  primary_hwid: string;
+  driver_version: string | null;
+  driver_date: string | null;
+  is_signed: boolean | null;
+  problem_code: number;
+  problem_label_en: string;
+  problem_label_id: string;
+  status: "ok" | "missing" | "error" | "disabled" | "phantom" | "unsigned";
+  suggested_source_label: string;
+  suggested_source_type: "oem" | "vendor" | "catalog";
+  suggested_url: string | null;
+  catalog_url: string | null;
+  action_hint_en: string;
+  action_hint_id: string;
+  is_completed: boolean;
+}
+
+export interface DriverCenterReport {
+  scanned_utc: number;
+  duration_ms: number;
+  oem_manufacturer: string;
+  system_model: string;
+  oem_support_url: string | null;
+  total_devices: number;
+  issue_count: number;
+  unsigned_count: number;
+  allowlist: string[];
+  devices: DeviceDriverItem[];
+  restore_point_created_utc: number | null;
+  backup_folder: string | null;
+  is_admin: boolean;
+  note: string | null;
+}
+
+export interface DriverProgressStore {
+  completed_instance_ids: string[];
+  last_backup_folder: string | null;
+  last_restore_point_utc: number | null;
+}
+
+export interface SensorReading {
+  id: string;
+  label: string;
+  category: string;
+  value: number;
+  unit: string;
+  threshold_warn: number | null;
+  status: "normal" | "warm" | "hot";
+  source: string;
+  peak_session: number;
+}
+
+export interface SensorPeakPoint {
+  timestamp_local: string;
+  sensor_id: string;
+  label: string;
+  peak_c: number;
+}
+
+export interface SensorReport {
+  scanned_utc: number;
+  readings: SensorReading[];
+  lhm_detected: boolean;
+  lhm_note_en: string;
+  lhm_note_id: string;
+  history_peaks: SensorPeakPoint[];
+}
+
+export interface MemoryDiagResult {
+  timestamp_utc: string;
+  event_id: number;
+  status: "passed" | "failed" | "unknown";
+  summary_en: string;
+  summary_id: string;
+  raw_message: string;
+}
+
+export interface MemoryReport {
+  scanned_utc: number;
+  total_ram_bytes: number;
+  available_ram_bytes: number;
+  recommended: boolean;
+  recommendation_reason_en: string;
+  recommendation_reason_id: string;
+  last_results: MemoryDiagResult[];
+  memtest86_url: string;
 }

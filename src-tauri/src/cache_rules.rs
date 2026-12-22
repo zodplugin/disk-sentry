@@ -159,6 +159,15 @@ pub fn measure_path(path: &Path, patterns: &[WildMatch]) -> (u64, u64, bool) {
 
 pub fn audit_caches() -> CacheAuditReport {
     let (rules_file, rules_source) = load_rules();
+    // Snapshot running process names once instead of rescanning per rule
+    let mut sys = sysinfo::System::new();
+    sys.refresh_processes(sysinfo::ProcessesToUpdate::All, true);
+    let running_procs: Vec<String> = sys
+        .processes()
+        .values()
+        .map(|p| p.name().to_string_lossy().to_string())
+        .collect();
+
     let mut items = Vec::with_capacity(rules_file.rules.len());
     let mut total_safe = 0u64;
     let mut total_caution = 0u64;
@@ -187,7 +196,15 @@ pub fn audit_caches() -> CacheAuditReport {
             }
         }
 
-        let locked_process = find_running_process(&rule.process_names);
+        let locked_process = if rule.process_names.is_empty() {
+            None
+        } else {
+            let targets: Vec<String> = rule.process_names.iter().map(|n| n.to_lowercase()).collect();
+            running_procs
+                .iter()
+                .find(|rp| targets.contains(&rp.to_lowercase()))
+                .cloned()
+        };
 
         match rule.safety.as_str() {
             "safe" => total_safe = total_safe.saturating_add(size_bytes),

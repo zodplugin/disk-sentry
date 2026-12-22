@@ -1,22 +1,31 @@
 import { invoke } from "@tauri-apps/api/core";
-import { save } from "@tauri-apps/plugin-dialog";
+import { open, save } from "@tauri-apps/plugin-dialog";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import type {
+  ActionLogEntry,
   AppInfo,
   AppSettings,
+  BatteryCareReport,
   BatteryReport,
   CacheAuditReport,
+  CalibrationState,
+  ChkdskRunResult,
   CleanPreview,
   CleanResult,
+  DiskRepairOverview,
   DriveAnalysis,
   DriveInfo,
+  DriverCenterReport,
+  DriverProgressStore,
   DuplicateGroup,
   FileSizeItem,
   HardwareReport,
   HealthScoreSummary,
+  MemoryReport,
   ScanProgress,
   SearchQuery,
   SearchResponse,
+  SensorReport,
   SnapshotDiffResult,
   SnapshotMeta,
   TreemapNode,
@@ -62,6 +71,52 @@ export const api = {
 
   getHealthScore: () => invoke<HealthScoreSummary>("get_health_score"),
   getTextSummary: () => invoke<string>("get_text_summary"),
+
+  // v2.0 F9 Battery Care & Calibration
+  getBatteryCare: () => invoke<BatteryCareReport>("get_battery_care_cmd"),
+  updateCalibration: (action: string, chargeLimitAck?: boolean) =>
+    invoke<CalibrationState>("update_calibration_cmd", {
+      action,
+      chargeLimitAck: chargeLimitAck ?? null,
+    }),
+
+  // v2.0 F10 Guided Disk Repair
+  getDiskRepairOverview: () => invoke<DiskRepairOverview>("get_disk_repair_overview_cmd"),
+  runChkdsk: (drive: string, mode: string, backupConfirmed: boolean) =>
+    invoke<ChkdskRunResult>("run_chkdsk_cmd", { drive, mode, backupConfirmed }),
+
+  // v2.0 F11 Official-Source Driver Center
+  scanDriverCenter: () => invoke<DriverCenterReport>("scan_driver_center_cmd"),
+  toggleDriverCompleted: (instanceId: string, completed: boolean) =>
+    invoke<DriverProgressStore>("toggle_driver_completed_cmd", { instanceId, completed }),
+  enableDevice: (instanceId: string) => invoke<string>("enable_device_cmd", { instanceId }),
+  createRestorePoint: () => invoke<string>("create_restore_point_cmd"),
+  async backupDriversDialog() {
+    const folder = await open({ directory: true, multiple: false, title: "Select Driver Backup Folder" });
+    if (typeof folder === "string" && folder.length > 0) {
+      return invoke<string>("backup_drivers_cmd", { destDir: folder });
+    }
+    return null;
+  },
+
+  // v2.0 F12 Sensors
+  readSensors: () => invoke<SensorReport>("read_sensors_cmd"),
+
+  // v2.0 F13 Memory Diagnostics & Inventory Export
+  getMemoryReport: () => invoke<MemoryReport>("get_memory_report_cmd"),
+  launchMemoryDiagnostic: () => invoke<void>("launch_memory_diagnostic_cmd"),
+  async exportInventoryDialog() {
+    const target = await save({
+      defaultPath: `DiskSentry-Inventory-${new Date().toISOString().slice(0, 10)}.json`,
+      filters: [{ name: "JSON Inventory", extensions: ["json"] }],
+    });
+    if (target) {
+      await invoke<void>("export_full_inventory_cmd", { path: target });
+      return target;
+    }
+    return null;
+  },
+  getActionLog: () => invoke<ActionLogEntry[]>("get_action_log_cmd"),
 
   async exportHtmlDialog() {
     const target = await save({

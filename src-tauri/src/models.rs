@@ -229,10 +229,43 @@ pub struct CacheRule {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct OemSupportTemplate {
+    pub vendor_match: String,
+    pub name: String,
+    pub url: String,
+    pub domain: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct HwidVendorRule {
+    pub pattern: String,
+    pub vendor: String,
+    pub url: String,
+    pub note_en: String,
+    pub note_id: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ChargeLimitHint {
+    pub vendor_match: String,
+    pub app_name: String,
+    pub guide_en: String,
+    pub guide_id: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RulesFile {
     pub version: String,
     pub updated: String,
     pub rules: Vec<CacheRule>,
+    #[serde(default)]
+    pub driver_allowlist: Vec<String>,
+    #[serde(default)]
+    pub oem_support_templates: Vec<OemSupportTemplate>,
+    #[serde(default)]
+    pub hwid_vendor_map: Vec<HwidVendorRule>,
+    #[serde(default)]
+    pub charge_limit_hints: Vec<ChargeLimitHint>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -435,4 +468,257 @@ pub struct AppInfo {
     pub settings_path: String,
     pub index_path: String,
     pub index_size_bytes: u64,
+}
+
+// =========================================================================
+// DiskSentry v2.0 Models (F9–F13 + Action Audit Log)
+// =========================================================================
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ActionLogEntry {
+    pub timestamp_utc: i64,
+    pub timestamp_local: String,
+    pub category: String,   // "chkdsk" | "driver" | "battery" | "memory"
+    pub command: String,
+    pub result: String,     // "ok" | "blocked" | "scheduled" | "error"
+    pub details: String,
+}
+
+// --- F9 Battery Care & Calibration Wizard ---
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BatteryFinding {
+    pub severity: String, // "info" | "warning" | "critical"
+    pub code: String,
+    pub title_en: String,
+    pub title_id: String,
+    pub detail_en: String,
+    pub detail_id: String,
+    pub action_en: String,
+    pub action_id: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CalibrationState {
+    pub active: bool,
+    pub step: u8, // 0=idle, 1=prep, 2=charge_100, 3=discharge, 4=rest, 5=recharge_100, 6=verify
+    pub started_utc: Option<i64>,
+    pub step_started_utc: Option<i64>,
+    pub baseline_health_pct: Option<f64>,
+    pub baseline_full_mwh: Option<u64>,
+    pub final_health_pct: Option<f64>,
+    pub final_full_mwh: Option<u64>,
+    pub completed_utc: Option<i64>,
+    pub charge_limit_acknowledged: bool,
+    pub notes: Vec<String>,
+}
+
+impl Default for CalibrationState {
+    fn default() -> Self {
+        Self {
+            active: false,
+            step: 0,
+            started_utc: None,
+            step_started_utc: None,
+            baseline_health_pct: None,
+            baseline_full_mwh: None,
+            final_health_pct: None,
+            final_full_mwh: None,
+            completed_utc: None,
+            charge_limit_acknowledged: false,
+            notes: Vec::new(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BatteryCareReport {
+    pub report: BatteryReport,
+    pub care_tier: String, // "healthy" | "aging" | "worn" | "critical" | "none"
+    pub oem_vendor: String,
+    pub charge_limit_app: Option<String>,
+    pub charge_limit_guide_en: Option<String>,
+    pub charge_limit_guide_id: Option<String>,
+    pub charge_limit_suspected: bool,
+    pub findings: Vec<BatteryFinding>,
+    pub calibration: CalibrationState,
+    pub honest_note_en: String,
+    pub honest_note_id: String,
+}
+
+// --- F10 Guided Disk Repair (chkdsk) ---
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DiskGateStatus {
+    pub drive: String,
+    pub filesystem: String,
+    pub media_type: String,
+    pub model: String,
+    pub smart_tier: String,        // "good" | "caution" | "bad" | "unknown"
+    pub health_status: String,     // "Healthy" | "Warning" | "Unhealthy" | "Unknown"
+    pub is_dirty: Option<bool>,
+    pub allow_scan: bool,
+    pub allow_spotfix: bool,
+    pub allow_offline_fix: bool,
+    pub allow_full_sector_r: bool,
+    pub gate_reason_en: String,
+    pub gate_reason_id: String,
+    pub estimated_duration_scan: String,
+    pub estimated_duration_fix: String,
+    pub estimated_duration_r: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ChkdskRunResult {
+    pub id: String,
+    pub timestamp_utc: i64,
+    pub timestamp_local: String,
+    pub drive: String,
+    pub mode: String, // "scan" | "spotfix" | "offlinescanandfix" | "f" | "r"
+    pub command: String,
+    pub exit_code: i32,
+    pub scheduled_for_reboot: bool,
+    pub summary_en: String,
+    pub summary_id: String,
+    pub next_step_en: String,
+    pub next_step_id: String,
+    pub raw_output: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ChkdskEventEntry {
+    pub source: String, // "Chkdsk" | "Wininit"
+    pub timestamp_utc: String,
+    pub event_id: u32,
+    pub summary: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DiskRepairOverview {
+    pub scanned_utc: i64,
+    pub gates: Vec<DiskGateStatus>,
+    pub history: Vec<ChkdskRunResult>,
+    pub recent_logs: Vec<ChkdskEventEntry>,
+    pub is_admin: bool,
+}
+
+// --- F11 Official-Source Driver Assistant ---
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DeviceDriverItem {
+    pub instance_id: String,
+    pub friendly_name: String,
+    pub class_name: String,
+    pub category: String, // "chipset" | "gpu" | "wifi" | "bluetooth" | "audio" | "camera" | "ethernet" | "card_reader" | "biometric" | "other"
+    pub install_order: u8,
+    pub manufacturer: String,
+    pub hardware_ids: Vec<String>,
+    pub primary_hwid: String,
+    pub driver_version: Option<String>,
+    pub driver_date: Option<String>,
+    pub is_signed: Option<bool>,
+    pub problem_code: u32, // CM_PROB code (0 = OK)
+    pub problem_label_en: String,
+    pub problem_label_id: String,
+    pub status: String,    // "ok" | "missing" | "error" | "disabled" | "phantom" | "unsigned"
+    pub suggested_source_label: String,
+    pub suggested_source_type: String, // "oem" | "vendor" | "catalog"
+    pub suggested_url: Option<String>,
+    pub catalog_url: Option<String>,
+    pub action_hint_en: String,
+    pub action_hint_id: String,
+    pub is_completed: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DriverCenterReport {
+    pub scanned_utc: i64,
+    pub duration_ms: u64,
+    pub oem_manufacturer: String,
+    pub system_model: String,
+    pub oem_support_url: Option<String>,
+    pub total_devices: usize,
+    pub issue_count: usize,
+    pub unsigned_count: usize,
+    pub allowlist: Vec<String>,
+    pub devices: Vec<DeviceDriverItem>,
+    pub restore_point_created_utc: Option<i64>,
+    pub backup_folder: Option<String>,
+    pub is_admin: bool,
+    pub note: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct DriverProgressStore {
+    pub completed_instance_ids: Vec<String>,
+    pub last_backup_folder: Option<String>,
+    pub last_restore_point_utc: Option<i64>,
+}
+
+// --- F12 Sensors, Temperatures & Fans ---
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SensorReading {
+    pub id: String,
+    pub label: String,
+    pub category: String, // "disk" | "thermal_zone" | "battery" | "cpu" | "gpu" | "fan"
+    pub value: f64,
+    pub unit: String,     // "°C" | "RPM"
+    pub threshold_warn: Option<f64>,
+    pub status: String,   // "normal" | "warm" | "hot"
+    pub source: String,   // "SMART" | "WMI" | "LibreHardwareMonitor"
+    pub peak_session: f64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SensorReport {
+    pub scanned_utc: i64,
+    pub readings: Vec<SensorReading>,
+    pub lhm_detected: bool,
+    pub lhm_note_en: String,
+    pub lhm_note_id: String,
+    pub history_peaks: Vec<SensorPeakPoint>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SensorPeakPoint {
+    pub timestamp_local: String,
+    pub sensor_id: String,
+    pub label: String,
+    pub peak_c: f64,
+}
+
+// --- F13 Memory Diagnostics & Full Inventory Export ---
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct MemoryDiagResult {
+    pub timestamp_utc: String,
+    pub event_id: u32,
+    pub status: String, // "passed" | "failed" | "unknown"
+    pub summary_en: String,
+    pub summary_id: String,
+    pub raw_message: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct MemoryReport {
+    pub scanned_utc: i64,
+    pub total_ram_bytes: u64,
+    pub available_ram_bytes: u64,
+    pub recommended: bool,
+    pub recommendation_reason_en: String,
+    pub recommendation_reason_id: String,
+    pub last_results: Vec<MemoryDiagResult>,
+    pub memtest86_url: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct FullInventoryReport {
+    pub generated_local: String,
+    pub system: SystemBasicInfo,
+    pub oem_manufacturer: String,
+    pub system_model: String,
+    pub disks: Vec<DiskSmartInfo>,
+    pub battery: Option<BatteryReport>,
+    pub key_drivers: Vec<DeviceDriverItem>,
 }

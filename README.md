@@ -2,7 +2,7 @@
 
 **Personal PC & Storage Health Assistant for Windows 10/11 (with a Linux-ready Rust core)**
 
-![Version](https://img.shields.io/badge/version-1.0.0-2563eb)
+![Version](https://img.shields.io/badge/version-2.0.0-2563eb)
 ![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20x64%20%7C%20Linux--ready-0284c7)
 ![Size](https://img.shields.io/badge/portable%20exe-4.85%20MB-059669)
 ![License](https://img.shields.io/badge/license-MIT-64748b)
@@ -24,6 +24,11 @@ DiskSentry brings everyday PC maintenance tools that are normally scattered acro
 | **F6** | Hardware Anomaly Detection | Reads disk SMART data (`Get-PhysicalDisk` + `Get-StorageReliabilityCounter`), scans the last 90 days of Windows Event Log for 7 cross-vendor patterns (`Kernel-Power 41`, `EventLog 6008`, `WHEA-Logger 17–20`, `disk 7`, `disk 153`, `Ntfs 55`, `MemoryDiagnostics-Results`), and reports basic system info. |
 | **F7** | Windows Update Impact | Lists 90-day update history via `Microsoft.Update.Session` COM, official KB support & Windows Release Health links, pending reboot & pending updates status, `SoftwareDistribution\Download` size, and official `DISM /Online /Cleanup-Image /StartComponentCleanup` analysis/cleanup. |
 | **F8** | Portability & Reporting | Portable `settings.json` beside the `.exe`, optional traceless mode (deletes index on exit), Light/Dark theme following OS, **English (default)** & **Indonesian** UI toggle in Settings with glossary tooltips, combined 0–100 health score, copyable text summary, HTML/CSV export, and CLI mode. |
+| **F9** | Battery Care & Calibration | 4-tier battery health diagnosis (**Healthy / Aging / Worn / Critically Degraded**), OEM charge-limit guidance from `rules.json`, fuel-gauge anomaly findings, and a persistent cross-day **6-step guided calibration wizard**. |
+| **F10** | Guided Disk Repair (`chkdsk`) | Mandatory **non-bypassable SMART + HealthStatus gate** blocking repairs on Unhealthy disks, `fsutil dirty query`, `/scan`, `/spotfix`, `/offlinescanandfix`, `/f`, `/r` with honest duration estimates, exit-code 0–3 interpretation, `Chkdsk`/`Wininit` Event Log reader, and history log. |
+| **F11** | Driver Center (Official Sources) | Device enumeration (`Get-PnpDevice` / `Win32_PnPSignedDriver` / `CM_PROB` codes 28, 10, 22, 18, 31, 43, 45, 52), 10-category install ordering (Chipset → GPU → Wi-Fi → LAN → Bluetooth → Audio → Camera → Biometric → Card Reader → Other), **strict allowlisted official domains only** (OEM support, Intel/NVIDIA/AMD, Microsoft Update Catalog HWID search), `pnputil /enable-device`, mandatory `pnputil /export-driver` backup, and System Restore point creation. |
+| **F12** | Sensors & Fans | SMART disk temperatures, ACPI thermal zones (when valid), session peak tracking, and optional bridge to a user-started LibreHardwareMonitor WMI namespace (no kernel driver bundled inside the main `.exe`). |
+| **F13** | Memory Diagnostics & Inventory | Built-in Windows Memory Diagnostic (`mdsched.exe`) launcher with save-work confirmation, `MemoryDiagnostics-Results` Event Log reader, proactive crash/WHEA recommendation, MemTest86 external reference, full hardware inventory JSON export, and local action audit log. |
 
 ---
 

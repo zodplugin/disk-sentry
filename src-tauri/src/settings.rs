@@ -76,6 +76,26 @@ pub fn battery_history_path(settings: &AppSettings) -> PathBuf {
     app_data_dir(settings.portable_mode).join("battery_history.json")
 }
 
+pub fn calibration_state_path(settings: &AppSettings) -> PathBuf {
+    app_data_dir(settings.portable_mode).join("calibration_state.json")
+}
+
+pub fn chkdsk_history_path(settings: &AppSettings) -> PathBuf {
+    app_data_dir(settings.portable_mode).join("chkdsk_history.json")
+}
+
+pub fn driver_progress_path(settings: &AppSettings) -> PathBuf {
+    app_data_dir(settings.portable_mode).join("driver_progress.json")
+}
+
+pub fn action_log_path(settings: &AppSettings) -> PathBuf {
+    app_data_dir(settings.portable_mode).join("action_log.json")
+}
+
+pub fn sensor_history_path(settings: &AppSettings) -> PathBuf {
+    app_data_dir(settings.portable_mode).join("sensor_history.json")
+}
+
 pub fn external_rules_path() -> PathBuf {
     exe_dir().join("rules.json")
 }

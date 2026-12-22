@@ -1,6 +1,6 @@
 [package]
 name = "disksentry"
-version = "1.0.0"
+version = "2.0.0"
 description = "DiskSentry — Asisten Kesehatan PC & Storage Pribadi"
 authors = ["DiskSentry"]
 edition = "2021"

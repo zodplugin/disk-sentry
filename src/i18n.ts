@@ -41,6 +41,46 @@ export const GLOSSARY: Record<string, { id: string; en: string }> = {
     id: "Tempat sampah sistem. Penghapusan ke Recycle Bin masih memungkinkan Anda memulihkan berkas.",
     en: "System trash bin. Items sent here can still be restored if deleted by mistake.",
   },
+  "Fuel gauge": {
+    id: "Chip pengukur daya pada baterai yang melaporkan persen dan kapasitas. Bisa tidak selaras dan membutuhkan kalibrasi.",
+    en: "Battery controller chip that reports charge percentage and capacity. Can drift out of sync and benefit from calibration.",
+  },
+  "Charge limit": {
+    id: "Fitur OEM yang membatasi pengisian di bawah 100% (biasanya 80%) untuk memperpanjang umur sel baterai.",
+    en: "OEM feature that stops charging below 100% (commonly 80%) to prolong battery cell lifespan.",
+  },
+  chkdsk: {
+    id: "Utilitas resmi Windows untuk memeriksa dan memperbaiki kesalahan file system (NTFS/exFAT).",
+    en: "Official Windows utility to inspect and repair file system errors (NTFS/exFAT).",
+  },
+  SpotFix: {
+    id: "Mode perbaikan chkdsk cepat yang hanya membetulkan kesalahan yang sebelumnya tercatat oleh /scan.",
+    en: "Fast chkdsk repair mode that fixes only the issues previously logged by /scan.",
+  },
+  "Dirty bit": {
+    id: "Penanda pada volume bahwa file system tidak tertutup bersih dan perlu diperiksa.",
+    en: "Volume flag indicating the file system was not cleanly closed and should be checked.",
+  },
+  CM_PROB: {
+    id: "Kode masalah resmi Device Manager untuk mengidentifikasi status perangkat (misal 28 = driver belum terpasang).",
+    en: "Official Device Manager problem code identifying device errors (e.g., 28 = driver missing).",
+  },
+  HWID: {
+    id: "Hardware ID seperti PCI\\VEN_8086&DEV_9A68 yang digunakan untuk mencari driver resmi yang tepat.",
+    en: "Hardware ID such as PCI\\VEN_8086&DEV_9A68 used to match the exact official driver.",
+  },
+  WHQL: {
+    id: "Sertifikasi tanda tangan resmi Microsoft untuk driver yang telah lolos pengujian.",
+    en: "Microsoft Windows Hardware Quality Labs certification for verified, digitally signed drivers.",
+  },
+  "Restore point": {
+    id: "Titik pemulihan Windows untuk mengembalikan sistem ke kondisi sebelum perubahan driver.",
+    en: "Windows System Restore snapshot allowing rollback before driver changes.",
+  },
+  OEM: {
+    id: "Produsen perangkat seperti Lenovo, ASUS, Dell, HP, Acer, atau MSI yang menyediakan driver khusus model.",
+    en: "Original Equipment Manufacturer (Lenovo, ASUS, Dell, HP, Acer, MSI) providing model-specific drivers.",
+  },
 };
 
 export function formatBytes(bytes: number): string {
@@ -86,6 +126,8 @@ export const T = {
       storage: "Storage",
       cache: "Cache",
       health: "Kesehatan",
+      drivers: "Driver Center",
+      system: "Sensor & RAM",
       update: "Update",
     },
     adminActive: "Mode Admin",
@@ -211,10 +253,12 @@ export const T = {
   en: {
     appTagline: "Personal PC & Storage Health Assistant",
     tabs: {
-      summary: "Summary",
+      summary: "Dashboard",
       storage: "Storage",
       cache: "Cache",
       health: "Health",
+      drivers: "Driver Center",
+      system: "Sensors & RAM",
       update: "Updates",
     },
     adminActive: "Admin Mode",
