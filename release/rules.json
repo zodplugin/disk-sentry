@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "2.0.0",
   "updated": "2026-12-22",
   "rules": [
     {
@@ -420,6 +420,193 @@
       "method": "info_official",
       "official_command": "powercfg /h off",
       "linux_paths": ["/swapfile"]
+    }
+  ],
+  "driver_allowlist": [
+    "support.lenovo.com",
+    "pcsupport.lenovo.com",
+    "dell.com",
+    "www.dell.com",
+    "asus.com",
+    "www.asus.com",
+    "rog.asus.com",
+    "support.hp.com",
+    "hp.com",
+    "acer.com",
+    "www.acer.com",
+    "msi.com",
+    "www.msi.com",
+    "intel.com",
+    "www.intel.com",
+    "nvidia.com",
+    "www.nvidia.com",
+    "amd.com",
+    "www.amd.com",
+    "catalog.update.microsoft.com",
+    "support.microsoft.com",
+    "learn.microsoft.com",
+    "support.logi.com",
+    "realtek.com",
+    "www.realtek.com"
+  ],
+  "oem_support_templates": [
+    {
+      "vendor_match": "lenovo",
+      "name": "Lenovo Support",
+      "url": "https://pcsupport.lenovo.com/us/en/search?query={model}",
+      "domain": "pcsupport.lenovo.com"
+    },
+    {
+      "vendor_match": "dell",
+      "name": "Dell Support",
+      "url": "https://www.dell.com/support/home/en-us?app=drivers",
+      "domain": "www.dell.com"
+    },
+    {
+      "vendor_match": "asus",
+      "name": "ASUS Support",
+      "url": "https://www.asus.com/support/download-center/",
+      "domain": "www.asus.com"
+    },
+    {
+      "vendor_match": "hp",
+      "name": "HP Support",
+      "url": "https://support.hp.com/drivers",
+      "domain": "support.hp.com"
+    },
+    {
+      "vendor_match": "hewlett",
+      "name": "HP Support",
+      "url": "https://support.hp.com/drivers",
+      "domain": "support.hp.com"
+    },
+    {
+      "vendor_match": "acer",
+      "name": "Acer Support",
+      "url": "https://www.acer.com/us-en/support/drivers-and-manuals",
+      "domain": "www.acer.com"
+    },
+    {
+      "vendor_match": "msi",
+      "name": "MSI Support",
+      "url": "https://www.msi.com/support",
+      "domain": "www.msi.com"
+    },
+    {
+      "vendor_match": "micro-star",
+      "name": "MSI Support",
+      "url": "https://www.msi.com/support",
+      "domain": "www.msi.com"
+    }
+  ],
+  "hwid_vendor_map": [
+    {
+      "pattern": "PCI\\VEN_8086",
+      "vendor": "Intel",
+      "url": "https://www.intel.com/content/www/us/en/support/detect.html",
+      "note_en": "Chipset, iGPU, Wi-Fi, or Bluetooth. Prefer OEM package first for laptops.",
+      "note_id": "Chipset, iGPU, Wi-Fi, atau Bluetooth. Utamakan paket OEM untuk laptop."
+    },
+    {
+      "pattern": "PCI\\VEN_10DE",
+      "vendor": "NVIDIA",
+      "url": "https://www.nvidia.com/en-us/drivers/",
+      "note_en": "GeForce/RTX GPU driver. Choose Studio driver if not primarily gaming.",
+      "note_id": "Driver GPU GeForce/RTX. Pilih versi Studio bila bukan fokus gaming."
+    },
+    {
+      "pattern": "PCI\\VEN_1002",
+      "vendor": "AMD",
+      "url": "https://www.amd.com/en/support",
+      "note_en": "AMD Radeon GPU or APU graphics driver.",
+      "note_id": "Driver grafis AMD Radeon atau APU."
+    },
+    {
+      "pattern": "PCI\\VEN_1022",
+      "vendor": "AMD",
+      "url": "https://www.amd.com/en/support",
+      "note_en": "AMD platform chipset driver. Install before other drivers.",
+      "note_id": "Driver chipset platform AMD. Pasang paling awal sebelum driver lain."
+    },
+    {
+      "pattern": "HDAUDIO\\FUNC_01&VEN_10EC",
+      "vendor": "Realtek Audio",
+      "url": "https://www.realtek.com/Download/Index?cate_id=193",
+      "note_en": "Generic audio drivers often miss laptop speakers/mics — prefer OEM support first.",
+      "note_id": "Driver audio generik sering tidak cocok — utamakan halaman OEM model persis."
+    },
+    {
+      "pattern": "PCI\\VEN_10EC",
+      "vendor": "Realtek",
+      "url": "https://www.realtek.com/Download/List?cate_id=584",
+      "note_en": "Ethernet LAN or SD card reader. Prefer OEM package first.",
+      "note_id": "LAN kabel atau pembaca kartu SD. Utamakan paket OEM terlebih dahulu."
+    },
+    {
+      "pattern": "USB\\VID_8087",
+      "vendor": "Intel Bluetooth",
+      "url": "https://www.intel.com/content/www/us/en/support/detect.html",
+      "note_en": "Intel wireless Bluetooth module. Check OEM first, then Intel DSA.",
+      "note_id": "Modul Bluetooth Intel. Cek OEM lebih dulu, lalu Intel DSA."
+    },
+    {
+      "pattern": "USB\\VID_046D",
+      "vendor": "Logitech",
+      "url": "https://support.logi.com/hc/en-us",
+      "note_en": "External Logitech camera or USB peripheral.",
+      "note_id": "Kamera atau perangkat USB eksternal Logitech."
+    },
+    {
+      "pattern": "USB\\VID_5986",
+      "vendor": "Integrated Camera (Bison)",
+      "url": "https://catalog.update.microsoft.com/Search.aspx?q=",
+      "note_en": "Built-in laptop webcam. Use OEM support package first.",
+      "note_id": "Kamera internal laptop. Gunakan paket OEM model persis lebih dulu."
+    },
+    {
+      "pattern": "ACPI\\",
+      "vendor": "System / OEM ACPI",
+      "url": "https://catalog.update.microsoft.com/Search.aspx?q=",
+      "note_en": "Hotkey, thermal, or sensor component. Always prefer your OEM model page.",
+      "note_id": "Komponen hotkey, termal, atau sensor. Selalu utamakan halaman model OEM."
+    }
+  ],
+  "charge_limit_hints": [
+    {
+      "vendor_match": "lenovo",
+      "app_name": "Lenovo Vantage",
+      "guide_en": "Open Lenovo Vantage > Device > Power > turn off Conservation Mode (60–80% limit) temporarily before calibration.",
+      "guide_id": "Buka Lenovo Vantage > Device > Power > matikan sementara Conservation Mode (batas 60–80%) sebelum kalibrasi."
+    },
+    {
+      "vendor_match": "asus",
+      "app_name": "MyASUS",
+      "guide_en": "Open MyASUS > Device Settings > Battery Health Charging > switch to Full Capacity Mode (100%) during calibration.",
+      "guide_id": "Buka MyASUS > Device Settings > Battery Health Charging > pilih Full Capacity Mode (100%) selama kalibrasi."
+    },
+    {
+      "vendor_match": "dell",
+      "app_name": "Dell Power Manager",
+      "guide_en": "Open Dell Power Manager (or BIOS) > Battery Information > set to Standard or ExpressCharge temporarily.",
+      "guide_id": "Buka Dell Power Manager (atau BIOS) > Battery Information > ubah sementara ke Standard/ExpressCharge."
+    },
+    {
+      "vendor_match": "hp",
+      "app_name": "HP Support Assistant / BIOS",
+      "guide_en": "Check BIOS (F10) > Configuration > Battery Care Function / Adaptive Battery Optimizer and disable temporarily.",
+      "guide_id": "Cek BIOS (F10) > Configuration > Battery Care Function dan nonaktifkan sementara selama kalibrasi."
+    },
+    {
+      "vendor_match": "acer",
+      "app_name": "Acer Care Center",
+      "guide_en": "Open Acer Care Center > Checkup > turn off Battery Charge Limit (80%) before calibrating.",
+      "guide_id": "Buka Acer Care Center > Checkup > matikan Battery Charge Limit (80%) sebelum kalibrasi."
+    },
+    {
+      "vendor_match": "msi",
+      "app_name": "MSI Center",
+      "guide_en": "Open MSI Center > Features > System Diagnosis > Battery Master > switch to Best for Mobility (100%).",
+      "guide_id": "Buka MSI Center > Features > System Diagnosis > Battery Master > pilih Best for Mobility (100%)."
     }
   ]
 }

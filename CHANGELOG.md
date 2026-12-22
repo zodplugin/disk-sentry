@@ -2,6 +2,33 @@
 
 All notable changes to **DiskSentry** are documented in this file, following [Semantic Versioning](https://semver.org/).
 
+## [2.0.0] — 2026-12-22
+
+Hardware Care Edition (**DiskSentry v2.0.0**) preserving all v1.0 features (`F1–F8`) and adding `F9–F13`, English default UI with Indonesian toggle, and an updated `rules.json` v2.0 catalog.
+
+### Release Artifacts
+
+| File | Size | SHA-256 |
+| --- | --- | --- |
+| `DiskSentry.exe` | 5.10 MB (`5,347,840 bytes`) | `377F6D703E215B2B0A4FA3F87222F316499E8F84DB65AD7F0DBEEEC908908F71` |
+| `rules.json` | v2.0.0 | Cache rules + OEM URLs + domain allowlist + HWID vendor map + charge-limit hints |
+
+### Added
+
+- **F9 — Battery Care & Guided Calibration Wizard** (`battery_care.rs`): 4-tier health diagnosis (**Healthy ≥90% / Aging 80–89% / Worn 60–79% / Critically Degraded <60%**), fuel-gauge jump & fast-drop findings, cycle-count checks, OEM charge-limit guidance from `rules.json`, honest software-scope notice, and a persistent cross-day **6-step calibration wizard**.
+- **F10 — Guided Disk Error Repair** (`disk_repair.rs`): `chkdsk` wrapper (`/scan`, `/spotfix`, `/offlinescanandfix`, `/f`, `/r`) with a **non-bypassable SMART + HealthStatus safety gate**, `fsutil dirty query`, backup confirmation requirement, honest duration estimates, exit-code 0–3 plain-language interpretation, `Chkdsk`/`Wininit` Event Log reader, and repair history.
+- **F11 — Official-Source Driver Center** (`driver_center.rs`, `DriversTab.tsx`): Device enumeration (`Get-PnpDevice`, `Win32_PnPSignedDriver`, `CM_PROB` codes 28/10/22/18/31/43/45/52), 10-category install ordering (Chipset → GPU → Wi-Fi → LAN → Bluetooth → Audio → Camera → Biometric → Card Reader → Other), **strict HTTPS domain allowlist** (OEM support, Intel/NVIDIA/AMD, Microsoft Update Catalog HWID search), `pnputil /enable-device` for code 22, `pnputil /export-driver` backup, `Checkpoint-Computer` restore point, and completion checklist.
+- **F12 — Sensors, Temperatures & Fans** (`sensors.rs`, `SystemTab.tsx`): SMART disk temperatures, ACPI thermal zones (when valid), session peak tracking with history, and optional bridge to a user-started LibreHardwareMonitor WMI namespace (zero kernel drivers bundled in `DiskSentry.exe`).
+- **F13 — Memory Diagnostics & Full Inventory Export** (`memory_diag.rs`, `SystemTab.tsx`): Built-in Windows Memory Diagnostic (`mdsched.exe`) launcher with save-work confirmation, `MemoryDiagnostics-Results` Event Log reader, proactive crash/WHEA recommendation, MemTest86 external reference, full hardware inventory JSON export, and local **Action Audit Log** (`action_log.rs`).
+- **Performance fix**: `cache_rules::audit_caches()` now snapshots the running process list once instead of rescanning per rule.
+
+### Verification
+
+- `tsc && vite build`: passed (`index-DaDrLu4Q.js`, 0 errors).
+- `cargo test --lib`: **9/9** unit tests passed (`0.00s`).
+- `cargo build --release --bin disksentry`: passed (**5.10 MB**, `0` warnings).
+- WebView2 GUI smoke test: title `DiskSentry — PC & Storage Health Assistant`, idle RAM **23.79 MB**.
+
 ## [1.0.0] — 2026-12-22
 
 Initial release of **DiskSentry v1.0.0** for Windows 10/11 x64 (with a cross-platform Rust core ready to build on Linux).
