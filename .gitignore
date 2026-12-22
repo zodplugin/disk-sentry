@@ -1,0 +1,47 @@
+# Node / Frontend build artifacts
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Rust / Tauri build artifacts
+src-tauri/target/
+src-tauri/gen/
+
+# Packaged release binaries (upload via GitHub Releases, not Git)
+release/*.exe
+release/*.msi
+release/*.dmg
+release/*.AppImage
+release/*.deb
+release/*.rpm
+release/*.zip
+release/*.tar.gz
+release/test_out/
+
+# Runtime portable user data & local snapshots (never commit private filenames!)
+settings.json
+battery_history.json
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+release/settings.json
+release/battery_history.json
+release/*.sqlite
+release/*.sqlite-wal
+release/*.sqlite-shm
+
+# Logs & temp files
+*.log
+npm-debug.log*
+yarn-error.log*
+*.tmp
+.disksentry_write_test
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+*.swo

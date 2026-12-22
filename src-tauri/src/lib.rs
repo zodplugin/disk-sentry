@@ -1,0 +1,554 @@
+// src-tauri/src/lib.rs
+pub mod analyzer;
+pub mod battery;
+pub mod cache_rules;
+pub mod exporter;
+pub mod hardware;
+pub mod index_store;
+pub mod models;
+pub mod scanner;
+pub mod search;
+pub mod settings;
+pub mod updates;
+pub mod win_utils;
+
+use crate::index_store::IndexStore;
+use crate::models::{
+    AppInfo, AppSettings, BatteryReport, CacheAuditReport, CleanPreview, CleanResult,
+    DriveAnalysis, DriveInfo, DuplicateGroup, FileEntry, FileSizeItem, HardwareReport,
+    HealthScoreSummary, ScanProgress, SearchQuery, SearchResponse, SnapshotDiffResult,
+    SnapshotMeta, TreemapNode, UpdateImpactReport,
+};
+use crate::scanner::ScanController;
+use crate::search::SearchIndex;
+use std::collections::HashMap;
+use std::sync::atomic::Ordering;
+use std::sync::{Arc, Mutex};
+use tauri::State;
+
+pub struct AppState {
+    pub settings: Mutex<AppSettings>,
+    pub scanner: ScanController,
+    pub search_index: Mutex<SearchIndex>,
+    pub active_entries: Mutex<HashMap<String, (SnapshotMeta, Vec<FileEntry>)>>,
+    pub last_analysis: Mutex<Option<DriveAnalysis>>,
+    pub last_cache: Mutex<Option<CacheAuditReport>>,
+    pub last_battery: Mutex<Option<BatteryReport>>,
+    pub last_hardware: Mutex<Option<HardwareReport>>,
+    pub last_updates: Mutex<Option<UpdateImpactReport>>,
+}
+
+impl AppState {
+    pub fn new() -> Self {
+        let loaded = settings::load_settings();
+        Self {
+            settings: Mutex::new(loaded),
+            scanner: ScanController::default(),
+            search_index: Mutex::new(SearchIndex::default()),
+            active_entries: Mutex::new(HashMap::new()),
+            last_analysis: Mutex::new(None),
+            last_cache: Mutex::new(None),
+            last_battery: Mutex::new(None),
+            last_hardware: Mutex::new(None),
+            last_updates: Mutex::new(None),
+        }
+    }
+}
+
+#[tauri::command]
+fn get_app_info(state: State<'_, Arc<AppState>>) -> AppInfo {
+    let st = state.settings.lock().unwrap().clone();
+    let idx_path = settings::index_db_path(&st);
+    let idx_size = std::fs::metadata(&idx_path).map(|m| m.len()).unwrap_or(0);
+    AppInfo {
+        version: env!("CARGO_PKG_VERSION").to_string(),
+        os: std::env::consts::OS.to_string(),
+        is_admin: win_utils::is_admin(),
+        data_dir: settings::app_data_dir(st.portable_mode).to_string_lossy().to_string(),
+        settings_path: settings::settings_path().to_string_lossy().to_string(),
+        index_path: idx_path.to_string_lossy().to_string(),
+        index_size_bytes: idx_size,
+    }
+}
+
+#[tauri::command]
+fn get_settings(state: State<'_, Arc<AppState>>) -> AppSettings {
+    state.settings.lock().unwrap().clone()
+}
+
+#[tauri::command]
+fn update_settings(new_settings: AppSettings, state: State<'_, Arc<AppState>>) -> Result<(), String> {
+    settings::save_settings(&new_settings)?;
+    *state.settings.lock().unwrap() = new_settings;
+    Ok(())
+}
+
+#[tauri::command]
+fn list_drives() -> Vec<DriveInfo> {
+    win_utils::list_drives()
+}
+
+#[tauri::command]
+fn relaunch_admin() -> Result<(), String> {
+    win_utils::relaunch_as_admin()
+}
+
+#[tauri::command]
+fn get_scan_progress(state: State<'_, Arc<AppState>>) -> ScanProgress {
+    state.scanner.progress.lock().unwrap().clone()
+}
+
+#[tauri::command]
+fn cancel_scan(state: State<'_, Arc<AppState>>) {
+    state.scanner.cancel.store(true, Ordering::SeqCst);
+}
+
+#[tauri::command]
+fn toggle_pause_scan(state: State<'_, Arc<AppState>>) -> bool {
+    let next = !state.scanner.paused.load(Ordering::Relaxed);
+    state.scanner.paused.store(next, Ordering::SeqCst);
+    if let Ok(mut p) = state.scanner.progress.lock() {
+        p.is_paused = next;
+    }
+    next
+}
+
+#[tauri::command]
+async fn scan_drive_cmd(drive: String, state: State<'_, Arc<AppState>>) -> Result<DriveAnalysis, String> {
+    let app = state.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let output = scanner::scan_drive(&drive, &app.scanner)?;
+        let st = app.settings.lock().unwrap().clone();
+        let store = IndexStore::open(&st)?;
+        let meta = store.save_snapshot(&output, &st)?;
+        let analysis = analyzer::analyze_snapshot(&meta, &output.entries);
+
+        {
+            let mut idx = app.search_index.lock().unwrap();
+            idx.replace_drive(&meta.drive, &output.entries);
+        }
+        {
+            let mut active = app.active_entries.lock().unwrap();
+            active.insert(meta.drive.to_uppercase(), (meta, output.entries));
+        }
+        *app.last_analysis.lock().unwrap() = Some(analysis.clone());
+        Ok(analysis)
+    })
+    .await
+    .map_err(|e| format!("Scan task failed: {e}"))?
+}
+
+#[tauri::command]
+fn list_snapshots(drive: Option<String>, state: State<'_, Arc<AppState>>) -> Result<Vec<SnapshotMeta>, String> {
+    let st = state.settings.lock().unwrap().clone();
+    let store = IndexStore::open(&st)?;
+    store.list_snapshots(drive.as_deref())
+}
+
+#[tauri::command]
+async fn load_snapshot_cmd(snapshot_id: i64, state: State<'_, Arc<AppState>>) -> Result<DriveAnalysis, String> {
+    let app = state.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let st = app.settings.lock().unwrap().clone();
+        let store = IndexStore::open(&st)?;
+        let (meta, entries) = store.load_snapshot_entries(snapshot_id)?;
+        let analysis = analyzer::analyze_snapshot(&meta, &entries);
+        {
+            let mut idx = app.search_index.lock().unwrap();
+            idx.replace_drive(&meta.drive, &entries);
+        }
+        {
+            let mut active = app.active_entries.lock().unwrap();
+            active.insert(meta.drive.to_uppercase(), (meta, entries));
+        }
+        *app.last_analysis.lock().unwrap() = Some(analysis.clone());
+        Ok(analysis)
+    })
+    .await
+    .map_err(|e| format!("Snapshot load failed: {e}"))?
+}
+
+#[tauri::command]
+fn get_treemap_subtree(drive: String, focus_path: String, state: State<'_, Arc<AppState>>) -> Result<TreemapNode, String> {
+    let active = state.active_entries.lock().unwrap();
+    let key = drive.to_uppercase();
+    let (meta, entries) = active
+        .get(&key)
+        .ok_or_else(|| "Drive snapshot not loaded yet.".to_string())?;
+    Ok(analyzer::build_treemap(meta, entries, Some(&focus_path), 3))
+}
+
+#[tauri::command]
+fn search_files(query: SearchQuery, state: State<'_, Arc<AppState>>) -> SearchResponse {
+    let idx = state.search_index.lock().unwrap();
+    idx.query(&query)
+}
+
+#[tauri::command]
+async fn find_duplicates_cmd(
+    drive: String,
+    folder_filter: Option<String>,
+    min_size_mb: u64,
+    state: State<'_, Arc<AppState>>,
+) -> Result<Vec<DuplicateGroup>, String> {
+    let app = state.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let entries = {
+            let active = app.active_entries.lock().unwrap();
+            let key = drive.to_uppercase();
+            active
+                .get(&key)
+                .map(|(_, e)| e.clone())
+                .ok_or_else(|| "Silakan pindai atau muat snapshot drive terlebih dahulu.".to_string())?
+        };
+        let min_bytes = min_size_mb.max(1) * 1024 * 1024;
+        Ok(analyzer::find_duplicates(&entries, folder_filter.as_deref(), min_bytes, 60))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+fn find_stale_files_cmd(drive: String, days: u32, state: State<'_, Arc<AppState>>) -> Result<Vec<FileSizeItem>, String> {
+    let active = state.active_entries.lock().unwrap();
+    let key = drive.to_uppercase();
+    let (_, entries) = active
+        .get(&key)
+        .ok_or_else(|| "Silakan pindai atau muat snapshot drive terlebih dahulu.".to_string())?;
+    Ok(analyzer::find_stale_files(entries, days.max(1), 100))
+}
+
+#[tauri::command]
+async fn compare_snapshots_cmd(
+    old_id: i64,
+    new_id: i64,
+    state: State<'_, Arc<AppState>>,
+) -> Result<SnapshotDiffResult, String> {
+    let app = state.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let st = app.settings.lock().unwrap().clone();
+        let store = IndexStore::open(&st)?;
+        let (old_meta, old_entries) = store.load_snapshot_entries(old_id)?;
+        let (new_meta, new_entries) = store.load_snapshot_entries(new_id)?;
+        Ok(analyzer::diff_snapshots(&old_meta, &old_entries, &new_meta, &new_entries))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+// --- F2 Cache ---
+
+#[tauri::command]
+async fn audit_caches_cmd(state: State<'_, Arc<AppState>>) -> Result<CacheAuditReport, String> {
+    let app = state.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let report = cache_rules::audit_caches();
+        *app.last_cache.lock().unwrap() = Some(report.clone());
+        report
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn preview_clean_cmd(rule_id: String) -> Result<CleanPreview, String> {
+    tauri::async_runtime::spawn_blocking(move || cache_rules::preview_clean(&rule_id))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn execute_clean_cmd(rule_id: String) -> Result<CleanResult, String> {
+    tauri::async_runtime::spawn_blocking(move || cache_rules::execute_clean(&rule_id))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+// --- F4 File actions ---
+
+#[tauri::command]
+fn reveal_path(path: String) -> Result<(), String> {
+    win_utils::reveal_in_explorer(&path)
+}
+
+#[tauri::command]
+fn delete_file_to_trash(path: String) -> Result<(), String> {
+    if win_utils::is_protected_system_path(&path) {
+        return Err("Ditolak: berkas/folder sistem dilindungi.".to_string());
+    }
+    win_utils::move_to_trash(&path)
+}
+
+// --- F5 Battery ---
+
+#[tauri::command]
+async fn get_battery_report_cmd(state: State<'_, Arc<AppState>>) -> Result<BatteryReport, String> {
+    let app = state.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let st = app.settings.lock().unwrap().clone();
+        let rep = battery::get_battery_report(&st);
+        *app.last_battery.lock().unwrap() = Some(rep.clone());
+        rep
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
+// --- F6 Hardware ---
+
+#[tauri::command]
+async fn probe_hardware_cmd(state: State<'_, Arc<AppState>>) -> Result<HardwareReport, String> {
+    let app = state.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let rep = hardware::probe_hardware();
+        *app.last_hardware.lock().unwrap() = Some(rep.clone());
+        rep
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
+// --- F7 Updates ---
+
+#[tauri::command]
+async fn probe_updates_cmd(run_dism: bool, state: State<'_, Arc<AppState>>) -> Result<UpdateImpactReport, String> {
+    let app = state.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let rep = updates::probe_updates(run_dism);
+        *app.last_updates.lock().unwrap() = Some(rep.clone());
+        rep
+    })
+    .await
+    .map_err(|e| e.to_string())?
+    .pipe(Ok)
+}
+
+trait PipeExt: Sized {
+    fn pipe<R>(self, f: impl FnOnce(Self) -> R) -> R {
+        f(self)
+    }
+}
+impl<T> PipeExt for T {}
+
+#[tauri::command]
+async fn run_dism_cleanup_cmd() -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(updates::run_official_winsxs_cleanup)
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+// --- F8 Reports & Score ---
+
+#[tauri::command]
+fn get_health_score(state: State<'_, Arc<AppState>>) -> HealthScoreSummary {
+    let drives = win_utils::list_drives();
+    let free_pct = drives
+        .iter()
+        .find(|d| d.letter.eq_ignore_ascii_case("C:") || d.letter == "/")
+        .map(|d| (d.free_bytes as f64 / d.total_bytes.max(1) as f64) * 100.0);
+
+    let bat = state.last_battery.lock().unwrap().clone();
+    let hw = state.last_hardware.lock().unwrap().clone();
+    let up = state.last_updates.lock().unwrap().clone();
+    exporter::compute_health_score(free_pct, bat.as_ref(), hw.as_ref(), up.as_ref())
+}
+
+#[tauri::command]
+fn get_text_summary(state: State<'_, Arc<AppState>>) -> String {
+    let a = state.last_analysis.lock().unwrap().clone();
+    let c = state.last_cache.lock().unwrap().clone();
+    let b = state.last_battery.lock().unwrap().clone();
+    let h = state.last_hardware.lock().unwrap().clone();
+    let u = state.last_updates.lock().unwrap().clone();
+    exporter::build_text_summary(a.as_ref(), c.as_ref(), b.as_ref(), h.as_ref(), u.as_ref())
+}
+
+#[tauri::command]
+fn export_report_html(path: String, state: State<'_, Arc<AppState>>) -> Result<(), String> {
+    let a = state.last_analysis.lock().unwrap().clone();
+    let c = state.last_cache.lock().unwrap().clone();
+    let b = state.last_battery.lock().unwrap().clone();
+    let h = state.last_hardware.lock().unwrap().clone();
+    let u = state.last_updates.lock().unwrap().clone();
+    let html = exporter::build_html_report(a.as_ref(), c.as_ref(), b.as_ref(), h.as_ref(), u.as_ref());
+    std::fs::write(&path, html).map_err(|e| format!("Failed to save HTML report: {e}"))
+}
+
+#[tauri::command]
+fn export_report_csv(path: String, state: State<'_, Arc<AppState>>) -> Result<(), String> {
+    let a = state.last_analysis.lock().unwrap().clone();
+    let Some(analysis) = a else {
+        return Err("Belum ada data pemindaian drive untuk diekspor ke CSV.".to_string());
+    };
+    let csv = exporter::build_csv_report(&analysis);
+    std::fs::write(&path, csv).map_err(|e| format!("Failed to save CSV report: {e}"))
+}
+
+pub fn run_cli(args: &[String]) -> Option<i32> {
+    if args.len() < 2 {
+        return None;
+    }
+    let has_cli = args.iter().any(|a| {
+        matches!(
+            a.as_str(),
+            "--help" | "-h" | "--scan" | "--export-html" | "--export-csv" | "--audit-cache"
+        )
+    });
+    if !has_cli {
+        return None;
+    }
+
+    if args.iter().any(|a| a == "--help" || a == "-h") {
+        println!("DiskSentry v{} — Asisten Kesehatan PC & Storage", env!("CARGO_PKG_VERSION"));
+        println!("Usage:");
+        println!("  DiskSentry.exe                    Launch GUI");
+        println!("  DiskSentry.exe --scan <DRIVE>     Scan drive and save snapshot");
+        println!("  DiskSentry.exe --audit-cache      Print cache audit summary");
+        println!("  DiskSentry.exe --export-html <F>  Export full HTML report");
+        println!("  DiskSentry.exe --export-csv <F>   Export last scan CSV report");
+        return Some(0);
+    }
+
+    let st = settings::load_settings();
+    let mut analysis: Option<DriveAnalysis> = None;
+
+    if let Some(pos) = args.iter().position(|a| a == "--scan") {
+        let drive = args.get(pos + 1).map(|s| s.as_str()).unwrap_or("C:");
+        let ctrl = ScanController::default();
+        match scanner::scan_drive(drive, &ctrl) {
+            Ok(out) => {
+                match IndexStore::open(&st).and_then(|s| s.save_snapshot(&out, &st)) {
+                    Ok(meta) => {
+                        let a = analyzer::analyze_snapshot(&meta, &out.entries);
+                        println!(
+                            "Scanned {} ({}) in {} ms — {} files, {}",
+                            meta.drive,
+                            meta.method,
+                            meta.duration_ms,
+                            meta.total_files,
+                            exporter::fmt_bytes(meta.total_logical_bytes)
+                        );
+                        analysis = Some(a);
+                    }
+                    Err(e) => {
+                        eprintln!("Snapshot error: {e}");
+                        return Some(1);
+                    }
+                }
+            }
+            Err(e) => {
+                eprintln!("Scan error: {e}");
+                return Some(1);
+            }
+        }
+    }
+
+    let cache = if args.iter().any(|a| a == "--audit-cache") {
+        let r = cache_rules::audit_caches();
+        println!(
+            "Cache audit: safe={} caution={} never={}",
+            exporter::fmt_bytes(r.total_safe_bytes),
+            exporter::fmt_bytes(r.total_caution_bytes),
+            exporter::fmt_bytes(r.total_never_bytes)
+        );
+        Some(r)
+    } else {
+        None
+    };
+
+    if let Some(pos) = args.iter().position(|a| a == "--export-html") {
+        if let Some(out_path) = args.get(pos + 1) {
+            let bat = battery::get_battery_report(&st);
+            let hw = hardware::probe_hardware();
+            let up = updates::probe_updates(false);
+            let html = exporter::build_html_report(
+                analysis.as_ref(),
+                cache.as_ref(),
+                Some(&bat),
+                Some(&hw),
+                Some(&up),
+            );
+            if let Err(e) = std::fs::write(out_path, html) {
+                eprintln!("HTML export error: {e}");
+                return Some(1);
+            }
+            println!("Saved HTML report to {out_path}");
+        }
+    }
+
+    if let Some(pos) = args.iter().position(|a| a == "--export-csv") {
+        if let Some(out_path) = args.get(pos + 1) {
+            if let Some(ref a) = analysis {
+                let csv = exporter::build_csv_report(a);
+                if let Err(e) = std::fs::write(out_path, csv) {
+                    eprintln!("CSV export error: {e}");
+                    return Some(1);
+                }
+                println!("Saved CSV report to {out_path}");
+            } else {
+                eprintln!("CSV export requires --scan <DRIVE>.");
+                return Some(1);
+            }
+        }
+    }
+
+    Some(0)
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    let args: Vec<String> = std::env::args().collect();
+    if let Some(code) = run_cli(&args) {
+        std::process::exit(code);
+    }
+
+    let app_state = Arc::new(AppState::new());
+    let exit_state = app_state.clone();
+
+    tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
+        .manage(app_state)
+        .invoke_handler(tauri::generate_handler![
+            get_app_info,
+            get_settings,
+            update_settings,
+            list_drives,
+            relaunch_admin,
+            get_scan_progress,
+            cancel_scan,
+            toggle_pause_scan,
+            scan_drive_cmd,
+            list_snapshots,
+            load_snapshot_cmd,
+            get_treemap_subtree,
+            search_files,
+            find_duplicates_cmd,
+            find_stale_files_cmd,
+            compare_snapshots_cmd,
+            audit_caches_cmd,
+            preview_clean_cmd,
+            execute_clean_cmd,
+            reveal_path,
+            delete_file_to_trash,
+            get_battery_report_cmd,
+            probe_hardware_cmd,
+            probe_updates_cmd,
+            run_dism_cleanup_cmd,
+            get_health_score,
+            get_text_summary,
+            export_report_html,
+            export_report_csv,
+        ])
+        .on_window_event(move |_window, event| {
+            if let tauri::WindowEvent::Destroyed = event {
+                let st = exit_state.settings.lock().unwrap().clone();
+                if st.traceless_mode {
+                    let p = settings::index_db_path(&st);
+                    IndexStore::delete_index_files(&p);
+                }
+            }
+        })
+        .run(tauri::generate_context!())
+        .expect("error while running DiskSentry");
+}

@@ -1,0 +1,50 @@
+[package]
+name = "disksentry"
+version = "1.0.0"
+description = "DiskSentry — Asisten Kesehatan PC & Storage Pribadi"
+authors = ["DiskSentry"]
+edition = "2021"
+
+[lib]
+name = "disksentry_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "=2.3.0", features = [] }
+
+[dependencies]
+tauri = { version = "=2.6.2", features = ["custom-protocol"] }
+tauri-plugin-dialog = "=2.2.2"
+tauri-plugin-opener = "=2.2.7"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+chrono = { version = "0.4", features = ["serde"] }
+rusqlite = { version = "0.32", features = ["bundled"] }
+rayon = "1.10"
+blake3 = "1.5"
+quick-xml = "0.37"
+walkdir = "2.5"
+sysinfo = "0.33"
+wildmatch = "2.4"
+trash = "5.2"
+dirs = "5.0"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Ioctl",
+    "Win32_System_IO",
+    "Win32_System_Threading",
+    "Win32_System_Console",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
