@@ -184,7 +184,7 @@ export function StorageTab({
           <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
             <GlossaryTip term="Treemap" lang={lang} /> · <GlossaryTip term="Snapshot" lang={lang} />{" "}
             {analysis &&
-              `— ${analysis.snapshot.drive} · ${analysis.snapshot.method.toUpperCase()} · ${formatBytes(analysis.snapshot.total_logical_bytes)} (${analysis.snapshot.total_files.toLocaleString()} berkas, ${(analysis.snapshot.duration_ms / 1000).toFixed(2)}s)`}
+              `— ${analysis.snapshot.drive} · ${analysis.snapshot.method.toUpperCase()} · ${formatBytes(analysis.snapshot.total_logical_bytes)} (${analysis.snapshot.total_files.toLocaleString()} ${lang === "id" ? "berkas" : "files"}, ${(analysis.snapshot.duration_ms / 1000).toFixed(2)}s)`}
           </p>
         </div>
 
@@ -261,6 +261,7 @@ export function StorageTab({
       {subView === "treemap" && analysis && treemapRoot && (
         <div className="panel-card p-4">
           <TreemapChart
+            lang={lang}
             root={treemapRoot}
             breadcrumbs={breadcrumbs}
             onZoom={handleZoom}
@@ -370,7 +371,7 @@ export function StorageTab({
               <div className="flex items-center justify-between text-xs">
                 <span className="font-mono font-semibold">{ext.extension}</span>
                 <span className="tabular-nums text-slate-600 dark:text-slate-300">
-                  {formatBytes(ext.total_bytes)} · {ext.file_count.toLocaleString()} berkas ({ext.percent.toFixed(1)}%)
+                  {formatBytes(ext.total_bytes)} · {ext.file_count.toLocaleString()} {lang === "id" ? "berkas" : "files"} ({ext.percent.toFixed(1)}%)
                 </span>
               </div>
               <div className="h-2 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
@@ -448,8 +449,12 @@ export function StorageTab({
 
           <div className="text-xs text-slate-500 tabular-nums">
             {searchRes
-              ? `${searchRes.total_matches.toLocaleString()} hasil dari ${searchRes.indexed_entries.toLocaleString()} entri · ${(searchRes.elapsed_us / 1000).toFixed(2)} ms`
-              : "Ketik untuk mencari..."}
+              ? lang === "id"
+                ? `${searchRes.total_matches.toLocaleString()} hasil dari ${searchRes.indexed_entries.toLocaleString()} entri · ${(searchRes.elapsed_us / 1000).toFixed(2)} ms`
+                : `${searchRes.total_matches.toLocaleString()} matches from ${searchRes.indexed_entries.toLocaleString()} entries · ${(searchRes.elapsed_us / 1000).toFixed(2)} ms`
+              : lang === "id"
+              ? "Ketik untuk mencari..."
+              : "Type to search..."}
           </div>
 
           <div className="max-h-[400px] overflow-auto rounded-lg border border-slate-200 dark:border-slate-800">
@@ -542,7 +547,8 @@ export function StorageTab({
                     {g.files.length}× {formatBytes(g.file_size)}
                   </span>
                   <span className="text-amber-600 dark:text-amber-400">
-                    Potensi hemat: {formatBytes(g.wasted_bytes)}
+                    {lang === "id" ? "Potensi hemat: " : "Reclaimable: "}
+                    {formatBytes(g.wasted_bytes)}
                   </span>
                 </div>
                 <ul className="mt-1.5 space-y-1 font-mono text-[11px] text-slate-500">
@@ -553,7 +559,7 @@ export function StorageTab({
                         onClick={() => api.revealPath(p)}
                         className="shrink-0 text-blue-500 hover:underline"
                       >
-                        Buka
+                        {lang === "id" ? "Buka" : "Reveal"}
                       </button>
                     </li>
                   ))}
@@ -629,7 +635,8 @@ export function StorageTab({
                 >
                   {snapshots.map((sn) => (
                     <option key={sn.id} value={sn.id}>
-                      Lama: {sn.drive} · {sn.created_local}
+                      {lang === "id" ? "Lama: " : "Old: "}
+                      {sn.drive} · {sn.created_local}
                     </option>
                   ))}
                 </select>
@@ -641,7 +648,8 @@ export function StorageTab({
                 >
                   {snapshots.map((sn) => (
                     <option key={sn.id} value={sn.id}>
-                      Baru: {sn.drive} · {sn.created_local}
+                      {lang === "id" ? "Baru: " : "New: "}
+                      {sn.drive} · {sn.created_local}
                     </option>
                   ))}
                 </select>

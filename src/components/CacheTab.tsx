@@ -88,7 +88,7 @@ export function CacheTab({
           </div>
           <span className="text-xs text-slate-500">
             {s.rulesSource}: <code className="font-mono">rules.json</code> ({report.rules_source}) ·{" "}
-            {report.items.length} kategori
+            {report.items.length} {lang === "id" ? "kategori" : "categories"}
           </span>
         </div>
       )}
@@ -153,7 +153,11 @@ export function CacheTab({
                   <div className="text-right">
                     <div className="text-sm font-bold tabular-nums">{formatBytes(item.size_bytes)}</div>
                     <div className="text-[11px] text-slate-500 tabular-nums">
-                      {item.exists ? `${item.file_count.toLocaleString()} berkas` : "tidak ada"}
+                      {item.exists
+                        ? `${item.file_count.toLocaleString()} ${lang === "id" ? "berkas" : "files"}`
+                        : lang === "id"
+                        ? "tidak ada"
+                        : "not found"}
                     </div>
                   </div>
                   {canClean ? (

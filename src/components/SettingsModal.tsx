@@ -144,7 +144,7 @@ export function SettingsModal({ settings, appInfo, onSave, onClose }: SettingsMo
 
         <div className="mt-5 flex justify-end gap-2">
           <button onClick={onClose} className="btn-secondary">
-            Batal
+            {draft.language === "id" ? "Batal" : "Cancel"}
           </button>
           <button onClick={() => onSave(draft)} className="btn-primary">
             <Save className="h-4 w-4" />

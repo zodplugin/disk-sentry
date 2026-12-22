@@ -126,7 +126,7 @@ export function UpdateTab({
                 onClick={onRunDismCleanup}
                 disabled={loading || !isAdmin}
                 className="btn-primary text-xs py-1.5"
-                title={!isAdmin ? "Membutuhkan Mode Admin" : ""}
+                title={!isAdmin ? (lang === "id" ? "Membutuhkan Mode Admin" : "Requires Admin Mode") : ""}
               >
                 {s.runDismCleanup}
               </button>

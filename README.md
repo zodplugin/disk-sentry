@@ -23,7 +23,7 @@ DiskSentry brings everyday PC maintenance tools that are normally scattered acro
 | **F5** | Battery Health Report | Wraps the official `powercfg /batteryreport /xml` command with **Healthy (≥90%) / Aging (80–89%) / Needs attention (<80%)** tiers, cycle count, historical capacity trend chart, explicit desktop no-battery messaging, and `/sys/class/power_supply/BAT*` support on Linux. |
 | **F6** | Hardware Anomaly Detection | Reads disk SMART data (`Get-PhysicalDisk` + `Get-StorageReliabilityCounter`), scans the last 90 days of Windows Event Log for 7 cross-vendor patterns (`Kernel-Power 41`, `EventLog 6008`, `WHEA-Logger 17–20`, `disk 7`, `disk 153`, `Ntfs 55`, `MemoryDiagnostics-Results`), and reports basic system info. |
 | **F7** | Windows Update Impact | Lists 90-day update history via `Microsoft.Update.Session` COM, official KB support & Windows Release Health links, pending reboot & pending updates status, `SoftwareDistribution\Download` size, and official `DISM /Online /Cleanup-Image /StartComponentCleanup` analysis/cleanup. |
-| **F8** | Portability & Reporting | Portable `settings.json` beside the `.exe`, optional traceless mode (deletes index on exit), Light/Dark theme following OS, **Indonesian** & **English** UI with glossary tooltips, combined 0–100 health score, copyable text summary, HTML/CSV export, and CLI mode. |
+| **F8** | Portability & Reporting | Portable `settings.json` beside the `.exe`, optional traceless mode (deletes index on exit), Light/Dark theme following OS, **English (default)** & **Indonesian** UI toggle in Settings with glossary tooltips, combined 0–100 health score, copyable text summary, HTML/CSV export, and CLI mode. |
 
 ---
 

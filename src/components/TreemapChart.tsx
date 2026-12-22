@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { ChevronRight, Home } from "lucide-react";
-import type { TreemapNode } from "../types";
+import type { Language, TreemapNode } from "../types";
 import { formatBytes } from "../i18n";
 
 interface RectItem {
@@ -70,6 +70,7 @@ function layoutSliceAndDice(
 }
 
 interface TreemapChartProps {
+  lang: Language;
   root: TreemapNode;
   breadcrumbs: { name: string; path: string }[];
   onZoom: (path: string, name: string) => void;
@@ -78,6 +79,7 @@ interface TreemapChartProps {
 }
 
 export function TreemapChart({
+  lang,
   root,
   breadcrumbs,
   onZoom,
@@ -118,7 +120,9 @@ export function TreemapChart({
               {formatBytes(hovered.size)} · {hovered.path}
             </span>
           ) : (
-            "Klik folder untuk memperbesar (zoom) · klik kanan untuk buka di Explorer"
+            lang === "id"
+              ? "Klik folder untuk memperbesar (zoom) · klik kanan untuk buka di Explorer"
+              : "Click a folder to zoom in · right-click to reveal in Explorer"
           )}
         </div>
       </div>

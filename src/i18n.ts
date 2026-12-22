@@ -64,12 +64,17 @@ export function formatDate(epochSec: number, lang: Language): string {
   });
 }
 
-export function formatUptime(sec: number): string {
+export function formatUptime(sec: number, lang: Language = "en"): string {
   const days = Math.floor(sec / 86400);
   const hrs = Math.floor((sec % 86400) / 3600);
   const mins = Math.floor((sec % 3600) / 60);
-  if (days > 0) return `${days}h ${hrs}j ${mins}m`;
-  if (hrs > 0) return `${hrs}j ${mins}m`;
+  if (lang === "id") {
+    if (days > 0) return `${days}h ${hrs}j ${mins}m`;
+    if (hrs > 0) return `${hrs}j ${mins}m`;
+    return `${mins}m`;
+  }
+  if (days > 0) return `${days}d ${hrs}h ${mins}m`;
+  if (hrs > 0) return `${hrs}h ${mins}m`;
   return `${mins}m`;
 }
 

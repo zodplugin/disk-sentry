@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "DiskSentry — Asisten Kesehatan PC & Storage",
+        "title": "DiskSentry — PC & Storage Health Assistant",
         "width": 1340,
         "height": 840,
         "minWidth": 1024,

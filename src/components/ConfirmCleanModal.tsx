@@ -72,7 +72,8 @@ export function ConfirmCleanModal({
             ))}
             {preview.truncated && (
               <div className="pt-1 text-center text-slate-400">
-                ... ({preview.total_files - preview.sample_files.length} berkas lainnya)
+                ... ({preview.total_files - preview.sample_files.length}{" "}
+                {lang === "id" ? "berkas lainnya" : "more files"})
               </div>
             )}
           </div>

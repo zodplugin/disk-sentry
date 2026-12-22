@@ -18,7 +18,7 @@ pub struct AppSettings {
 impl Default for AppSettings {
     fn default() -> Self {
         Self {
-            language: "id".to_string(),
+            language: "en".to_string(),
             theme: "system".to_string(),
             battery_healthy_min: 90.0,
             battery_aging_min: 80.0,

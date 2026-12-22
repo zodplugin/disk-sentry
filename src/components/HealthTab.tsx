@@ -19,11 +19,13 @@ interface HealthTabProps {
   onRefresh: () => void;
 }
 
-function BatteryTrendChart({ points }: { points: BatteryHistoryPoint[] }) {
+function BatteryTrendChart({ points, lang }: { points: BatteryHistoryPoint[]; lang: Language }) {
   if (points.length < 2) {
     return (
       <p className="text-xs text-slate-500">
-        Riwayat tren akan tampil setelah minimal 2 titik data tercatat.
+        {lang === "id"
+          ? "Riwayat tren akan tampil setelah minimal 2 titik data tercatat."
+          : "Capacity trend chart will appear once at least 2 data points are recorded."}
       </p>
     );
   }
@@ -126,7 +128,8 @@ export function HealthTab({ lang, battery, hardware, loading, onRefresh }: Healt
                 <div className="mt-1 text-2xl font-bold tabular-nums">{battery.health_percent.toFixed(1)}%</div>
                 {battery.charge_percent !== null && (
                   <div className="text-[11px] text-slate-500">
-                    {Math.round(battery.charge_percent)}% {battery.is_charging ? "(mengisi)" : ""}
+                    {Math.round(battery.charge_percent)}%{" "}
+                    {battery.is_charging ? (lang === "id" ? "(mengisi)" : "(charging)") : ""}
                   </div>
                 )}
               </div>
@@ -157,7 +160,7 @@ export function HealthTab({ lang, battery, hardware, loading, onRefresh }: Healt
             </p>
             <div>
               <div className="mb-1 text-xs font-medium text-slate-500">{s.trend}</div>
-              <BatteryTrendChart points={trendData} />
+              <BatteryTrendChart points={trendData} lang={lang} />
             </div>
           </>
         )}
@@ -300,7 +303,7 @@ export function HealthTab({ lang, battery, hardware, loading, onRefresh }: Healt
             <div><span className="text-slate-500">RAM:</span> {formatBytes(hardware.system.total_ram_bytes)}</div>
             <div><span className="text-slate-500">Board:</span> {hardware.system.motherboard || "-"}</div>
             <div><span className="text-slate-500">BIOS:</span> {hardware.system.bios_version || "-"}</div>
-            <div><span className="text-slate-500">Uptime:</span> {formatUptime(hardware.system.uptime_seconds)}</div>
+            <div><span className="text-slate-500">Uptime:</span> {formatUptime(hardware.system.uptime_seconds, lang)}</div>
           </div>
         </div>
       )}

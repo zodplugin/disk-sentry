@@ -42,7 +42,7 @@ import { ConfirmCleanModal } from "./components/ConfirmCleanModal";
 import { SettingsModal } from "./components/SettingsModal";
 
 const DEFAULT_SETTINGS: AppSettings = {
-  language: "id",
+  language: "en",
   theme: "system",
   battery_healthy_min: 90,
   battery_aging_min: 80,
@@ -414,7 +414,7 @@ export default function App() {
             <div className="min-w-0 flex-1">
               <div className="font-semibold tabular-nums">
                 {T[lang].scanning} {scanProgress.drive} ({scanProgress.method.toUpperCase()}) ·{" "}
-                {scanProgress.entries_scanned.toLocaleString()} entri ·{" "}
+                {scanProgress.entries_scanned.toLocaleString()} {lang === "id" ? "entri" : "entries"} ·{" "}
                 {formatBytes(scanProgress.bytes_scanned)} ·{" "}
                 {(scanProgress.elapsed_ms / 1000).toFixed(1)}s
               </div>

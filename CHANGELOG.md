@@ -22,7 +22,7 @@ Initial release of **DiskSentry v1.0.0** for Windows 10/11 x64 (with a cross-pla
 - **F5 — Battery Health Report**: Official `powercfg /batteryreport /xml` parser with 3-tier status (**Healthy / Aging / Needs attention**), cycle count, capacity history trend chart, explicit no-battery message for desktops, and `/sys/class/power_supply` support on Linux.
 - **F6 — Hardware Anomaly Detection**: SMART disk health (`Get-PhysicalDisk` + `Get-StorageReliabilityCounter`), 90-day Windows Event Log scan covering 7 patterns (`Kernel-Power 41`, `EventLog 6008`, `WHEA-Logger 17–20`, `disk 7`, `disk 153`, `Ntfs 55`, `MemoryDiagnostics-Results`), and basic system specifications.
 - **F7 — Windows Update Impact Report**: 90-day update history via `Microsoft.Update.Session` COM, official KB support & Windows Release Health links, pending reboot and pending update status, `SoftwareDistribution\Download` size, and official `DISM /Online /Cleanup-Image /StartComponentCleanup` analysis/cleanup.
-- **F8 — Portability & Reporting**: Portable `settings.json` beside the executable, optional traceless mode, Light/Dark theme following OS, Indonesian & English UI with glossary tooltips, combined 0–100 health score, copyable text summary, HTML/CSV export, and CLI mode (`--help`, `--scan`, `--audit-cache`, `--export-html`, `--export-csv`).
+- **F8 — Portability & Reporting**: Portable `settings.json` beside the executable, optional traceless mode, Light/Dark theme following OS, English (default) & Indonesian UI toggle in Settings with glossary tooltips, combined 0–100 health score, copyable text summary, HTML/CSV export, and CLI mode (`--help`, `--scan`, `--audit-cache`, `--export-html`, `--export-csv`).
 
 ### Verification
 
