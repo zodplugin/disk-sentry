@@ -7,6 +7,7 @@ import {
   GitCompare,
   Layers,
   LayoutGrid,
+  Loader2,
   Play,
   Search,
   Trash2,
@@ -40,6 +41,7 @@ interface StorageTabProps {
   scanProgress: ScanProgress | null;
   onScanDrive: (drive: string) => void;
   onLoadSnapshot: (id: number) => void;
+  onAnalysisUpdate: (next: DriveAnalysis) => void;
   onNotify: (msg: string) => void;
 }
 
@@ -52,6 +54,7 @@ export function StorageTab({
   scanProgress,
   onScanDrive,
   onLoadSnapshot,
+  onAnalysisUpdate,
   onNotify,
 }: StorageTabProps) {
   const s = T[lang].storage;
@@ -79,6 +82,7 @@ export function StorageTab({
   const [diffOld, setDiffOld] = useState<number>(snapshots[1]?.id ?? snapshots[0]?.id ?? 0);
   const [diffNew, setDiffNew] = useState<number>(snapshots[0]?.id ?? 0);
   const [diffRes, setDiffRes] = useState<SnapshotDiffResult | null>(null);
+  const [deletingPath, setDeletingPath] = useState<string | null>(null);
 
   useEffect(() => {
     if (analysis) {
@@ -155,11 +159,63 @@ export function StorageTab({
         : `Move to Recycle Bin?\n\n${path}`
     );
     if (!ok) return;
+    setDeletingPath(path);
     try {
-      await api.deleteFileToTrash(path);
-      onNotify(lang === "id" ? "Dipindahkan ke Recycle Bin." : "Moved to Recycle Bin.");
+      const updated = await api.deleteFileToTrash(path);
+      const targetNorm = path.replace(/[\\/]+$/, "").toLowerCase();
+      const matchesDeleted = (p: string) => {
+        const pn = p.replace(/[\\/]+$/, "").toLowerCase();
+        return pn === targetNorm || pn.startsWith(targetNorm + "\\") || pn.startsWith(targetNorm + "/");
+      };
+
+      // Immediately remove from instant search results
+      setSearchRes((prev) => {
+        if (!prev) return prev;
+        const nextItems = prev.items.filter((it) => !matchesDeleted(it.path));
+        const removed = prev.items.length - nextItems.length;
+        return {
+          ...prev,
+          items: nextItems,
+          total_matches: Math.max(0, prev.total_matches - removed),
+          indexed_entries: Math.max(0, prev.indexed_entries - removed),
+        };
+      });
+
+      // Immediately remove from stale & duplicate lists
+      setStaleItems((prev) => prev.filter((it) => !matchesDeleted(it.path)));
+      setDups((prev) =>
+        prev
+          .map((g) => {
+            const nextFiles = g.files.filter((p) => !matchesDeleted(p));
+            return {
+              ...g,
+              files: nextFiles,
+              wasted_bytes: nextFiles.length >= 2 ? g.file_size * (nextFiles.length - 1) : 0,
+            };
+          })
+          .filter((g) => g.files.length >= 2)
+      );
+
+      // Update active analysis (Top 50 Files, Top 50 Folders, Extensions, Treemap, counts)
+      if (updated) {
+        onAnalysisUpdate(updated);
+      } else if (analysis) {
+        onAnalysisUpdate({
+          ...analysis,
+          top_files: analysis.top_files.filter((f) => !matchesDeleted(f.path)),
+          top_folders: analysis.top_folders.filter((f) => !matchesDeleted(f.path)),
+        });
+      }
+
+      onNotify(
+        lang === "id"
+          ? "Dipindahkan ke Recycle Bin dan dihapus dari daftar."
+          : "Moved to Recycle Bin and removed from list."
+      );
     } catch (e) {
       onNotify(String(e));
+    } finally {
+      setDeletingPath(null);
     }
   };
 
@@ -349,10 +405,15 @@ export function StorageTab({
                       </button>
                       <button
                         onClick={() => handleDeleteTrash(f.path)}
-                        className="rounded p-1 text-rose-600 hover:bg-rose-50 dark:text-rose-400"
+                        disabled={deletingPath === f.path}
+                        className="rounded p-1 text-rose-600 hover:bg-rose-50 disabled:opacity-50 dark:text-rose-400"
                         title={s.deleteTrash}
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
+                        {deletingPath === f.path ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Trash2 className="h-3.5 w-3.5" />
+                        )}
                       </button>
                     </td>
                   </tr>
@@ -495,10 +556,15 @@ export function StorageTab({
                       </button>
                       <button
                         onClick={() => handleDeleteTrash(item.path)}
-                        className="rounded p-1 text-rose-600 hover:bg-rose-50 dark:text-rose-400"
+                        disabled={deletingPath === item.path}
+                        className="rounded p-1 text-rose-600 hover:bg-rose-50 disabled:opacity-50 dark:text-rose-400"
                         title={s.deleteTrash}
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
+                        {deletingPath === item.path ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Trash2 className="h-3.5 w-3.5" />
+                        )}
                       </button>
                     </td>
                   </tr>

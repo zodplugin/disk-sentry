@@ -280,11 +280,71 @@ fn reveal_path(path: String) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn delete_file_to_trash(path: String) -> Result<(), String> {
+fn delete_file_to_trash(path: String, state: State<'_, Arc<AppState>>) -> Result<Option<DriveAnalysis>, String> {
     if win_utils::is_protected_system_path(&path) {
-        return Err("Ditolak: berkas/folder sistem dilindungi.".to_string());
+        return Err("Refused: protected system file/folder.".to_string());
     }
-    win_utils::move_to_trash(&path)
+    win_utils::move_to_trash(&path)?;
+
+    // Keep in-memory search index in sync immediately
+    if let Ok(mut idx) = state.search_index.lock() {
+        idx.remove_path(&path);
+    }
+
+    let target = path.trim_end_matches(['\\', '/']).to_lowercase();
+    let prefix_win = format!("{target}\\");
+    let prefix_unix = format!("{target}/");
+    let mut updated_analysis: Option<DriveAnalysis> = None;
+    let mut matched_snapshot_id: Option<i64> = None;
+
+    if let Ok(mut active) = state.active_entries.lock() {
+        for (_drive, (meta, entries)) in active.iter_mut() {
+            let prev_len = entries.len();
+            let mut removed_files = 0u64;
+            let mut removed_dirs = 0u64;
+            let mut removed_logical = 0u64;
+            let mut removed_alloc = 0u64;
+
+            entries.retain(|e| {
+                let p = e.path.trim_end_matches(['\\', '/']).to_lowercase();
+                let drop = p == target || p.starts_with(&prefix_win) || p.starts_with(&prefix_unix);
+                if drop {
+                    if e.is_dir {
+                        removed_dirs += 1;
+                    } else if !e.is_hardlink_dup {
+                        removed_files += 1;
+                        removed_logical = removed_logical.saturating_add(e.size_logical);
+                        removed_alloc = removed_alloc.saturating_add(e.size_allocated);
+                    }
+                }
+                !drop
+            });
+
+            if entries.len() != prev_len {
+                meta.total_files = meta.total_files.saturating_sub(removed_files);
+                meta.total_dirs = meta.total_dirs.saturating_sub(removed_dirs);
+                meta.total_logical_bytes = meta.total_logical_bytes.saturating_sub(removed_logical);
+                meta.total_allocated_bytes = meta.total_allocated_bytes.saturating_sub(removed_alloc);
+                scanner::aggregate_directory_sizes(entries);
+                matched_snapshot_id = Some(meta.id);
+                updated_analysis = Some(analyzer::analyze_snapshot(meta, entries));
+                break;
+            }
+        }
+    }
+
+    if let Some(snap_id) = matched_snapshot_id {
+        let st = state.settings.lock().unwrap().clone();
+        if let Ok(store) = IndexStore::open(&st) {
+            let _ = store.remove_entry_path(snap_id, &path);
+        }
+    }
+
+    if let Some(ref a) = updated_analysis {
+        *state.last_analysis.lock().unwrap() = Some(a.clone());
+    }
+
+    Ok(updated_analysis)
 }
 
 // --- F5 Battery ---

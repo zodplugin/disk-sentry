@@ -30,6 +30,16 @@ impl SearchIndex {
         self.entries.clear();
     }
 
+    pub fn remove_path(&mut self, path: &str) {
+        let target = path.trim_end_matches(['\\', '/']).to_lowercase();
+        let prefix_win = format!("{target}\\");
+        let prefix_unix = format!("{target}/");
+        self.entries.retain(|e| {
+            let p = e.path_lower.trim_end_matches(['\\', '/']);
+            p != target && !p.starts_with(&prefix_win) && !p.starts_with(&prefix_unix)
+        });
+    }
+
     pub fn replace_drive(&mut self, drive: &str, new_entries: &[FileEntry]) {
         let drive_up = drive.to_uppercase();
         self.entries.retain(|e| e.drive_upper != drive_up);
@@ -209,5 +219,20 @@ mod tests {
         });
         assert_eq!(res.total_matches, 1);
         assert_eq!(res.items[0].name, "report_2026.pdf");
+
+        idx.remove_path("C:\\Users\\demo\\report_2026.pdf");
+        let res_after = idx.query(&SearchQuery {
+            text: "report*".into(),
+            drive: Some("C:".into()),
+            extension: None,
+            min_size: None,
+            max_size: None,
+            folder_prefix: None,
+            modified_after: None,
+            modified_before: None,
+            dirs_only: false,
+            limit: 50,
+        });
+        assert_eq!(res_after.total_matches, 0);
     }
 }

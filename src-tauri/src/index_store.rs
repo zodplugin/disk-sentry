@@ -323,6 +323,57 @@ impl IndexStore {
         Ok((meta, entries))
     }
 
+    pub fn remove_entry_path(&self, snapshot_id: i64, path: &str) -> Result<(), String> {
+        let conn = Connection::open(&self.db_path).map_err(|e| e.to_string())?;
+        let target = path.trim_end_matches(['\\', '/']);
+        let prefix_win = format!("{target}\\");
+        let prefix_unix = format!("{target}/");
+
+        let (removed_files, removed_dirs, removed_logical, removed_alloc): (i64, i64, i64, i64) = conn
+            .query_row(
+                "SELECT
+                    COALESCE(SUM(CASE WHEN is_dir = 0 AND is_hardlink_dup = 0 THEN 1 ELSE 0 END), 0),
+                    COALESCE(SUM(CASE WHEN is_dir = 1 THEN 1 ELSE 0 END), 0),
+                    COALESCE(SUM(CASE WHEN is_dir = 0 AND is_hardlink_dup = 0 THEN size_logical ELSE 0 END), 0),
+                    COALESCE(SUM(CASE WHEN is_dir = 0 AND is_hardlink_dup = 0 THEN size_allocated ELSE 0 END), 0)
+                 FROM entries
+                 WHERE snapshot_id = ?1
+                   AND (
+                       LOWER(RTRIM(path, '\\/')) = LOWER(?2)
+                       OR LOWER(path) LIKE LOWER(?3) || '%'
+                       OR LOWER(path) LIKE LOWER(?4) || '%'
+                   )",
+                params![snapshot_id, target, prefix_win, prefix_unix],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+            )
+            .unwrap_or((0, 0, 0, 0));
+
+        conn.execute(
+            "DELETE FROM entries
+             WHERE snapshot_id = ?1
+               AND (
+                   LOWER(RTRIM(path, '\\/')) = LOWER(?2)
+                   OR LOWER(path) LIKE LOWER(?3) || '%'
+                   OR LOWER(path) LIKE LOWER(?4) || '%'
+               )",
+            params![snapshot_id, target, prefix_win, prefix_unix],
+        )
+        .map_err(|e| e.to_string())?;
+
+        if removed_files > 0 || removed_dirs > 0 {
+            let _ = conn.execute(
+                "UPDATE snapshots
+                 SET total_files = MAX(0, total_files - ?1),
+                     total_dirs = MAX(0, total_dirs - ?2),
+                     total_logical_bytes = MAX(0, total_logical_bytes - ?3),
+                     total_allocated_bytes = MAX(0, total_allocated_bytes - ?4)
+                 WHERE id = ?5",
+                params![removed_files, removed_dirs, removed_logical, removed_alloc, snapshot_id],
+            );
+        }
+        Ok(())
+    }
+
     pub fn delete_index_files(path: &Path) {
         let _ = std::fs::remove_file(path);
         let wal = path.with_extension("sqlite-wal");

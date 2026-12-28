@@ -81,9 +81,9 @@ DiskSentry is intentionally **not** an antivirus, registry cleaner, driver updat
 | --- | --- |
 | Version | `2.0.0` (2026-12-22) |
 | Artifact | `DiskSentry.exe` |
-| Size | `5.10 MB` (`5,347,840 bytes`) |
+| Size | `5.11 MB` (`5,357,056 bytes`) |
 | Idle RAM | `~23.79 MB` |
-| SHA-256 | `377F6D703E215B2B0A4FA3F87222F316499E8F84DB65AD7F0DBEEEC908908F71` |
+| SHA-256 | `B4576FD0A2E5F2976F4F9BA71926BC8B3453F8513F0C09FC933F73838833A7B2` |
 
 Verify checksum in PowerShell:
 

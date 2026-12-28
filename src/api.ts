@@ -62,7 +62,7 @@ export const api = {
   executeClean: (ruleId: string) => invoke<CleanResult>("execute_clean_cmd", { ruleId }),
 
   revealPath: (path: string) => invoke<void>("reveal_path", { path }),
-  deleteFileToTrash: (path: string) => invoke<void>("delete_file_to_trash", { path }),
+  deleteFileToTrash: (path: string) => invoke<DriveAnalysis | null>("delete_file_to_trash", { path }),
 
   getBatteryReport: () => invoke<BatteryReport>("get_battery_report_cmd"),
   probeHardware: () => invoke<HardwareReport>("probe_hardware_cmd"),

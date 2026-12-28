@@ -1,1 +1,38 @@
-[]
+[
+  {
+    "timestamp_local": "2026-12-24 11:04",
+    "sensor_id": "tz_0",
+    "label": "Thermal Zone #1",
+    "peak_c": 59.1
+  },
+  {
+    "timestamp_local": "2026-12-24 11:04",
+    "sensor_id": "disk_1",
+    "label": "Disk: HFM512GD3JX013N",
+    "peak_c": 47.0
+  },
+  {
+    "timestamp_local": "2026-12-24 11:04",
+    "sensor_id": "disk_0",
+    "label": "Disk: SDVPNV2310512TMYWHK47",
+    "peak_c": 57.0
+  },
+  {
+    "timestamp_local": "2026-12-24 09:16",
+    "sensor_id": "tz_0",
+    "label": "Thermal Zone #1",
+    "peak_c": 63.1
+  },
+  {
+    "timestamp_local": "2026-12-24 09:16",
+    "sensor_id": "disk_1",
+    "label": "Disk: HFM512GD3JX013N",
+    "peak_c": 45.0
+  },
+  {
+    "timestamp_local": "2026-12-24 09:16",
+    "sensor_id": "disk_0",
+    "label": "Disk: SDVPNV2310512TMYWHK47",
+    "peak_c": 56.0
+  }
+]

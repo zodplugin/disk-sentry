@@ -10,7 +10,7 @@ Hardware Care Edition (**DiskSentry v2.0.0**) preserving all v1.0 features (`F1â
 
 | File | Size | SHA-256 |
 | --- | --- | --- |
-| `DiskSentry.exe` | 5.10 MB (`5,347,840 bytes`) | `377F6D703E215B2B0A4FA3F87222F316499E8F84DB65AD7F0DBEEEC908908F71` |
+| `DiskSentry.exe` | 5.11 MB (`5,357,056 bytes`) | `B4576FD0A2E5F2976F4F9BA71926BC8B3453F8513F0C09FC933F73838833A7B2` |
 | `rules.json` | v2.0.0 | Cache rules + OEM URLs + domain allowlist + HWID vendor map + charge-limit hints |
 
 ### Added

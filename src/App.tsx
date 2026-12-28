@@ -550,6 +550,7 @@ export default function App() {
                   notify(String(e));
                 }
               }}
+              onAnalysisUpdate={setAnalysis}
               onNotify={notify}
             />
           )}
